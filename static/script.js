@@ -471,7 +471,7 @@ if (menuBtn && menuEl) {
     });
 }
 
-const PANELS = ['Home', 'Game', 'Useful', 'Reviews', 'Report', 'Profile'];
+const PANELS = ['Home', 'Game', 'Useful', 'Blog', 'Reviews', 'Report', 'Profile'];
 
 function showPanel(name) {
     PANELS.forEach(function (p) {
@@ -502,11 +502,22 @@ function switchTab(name) {
         if (s) s.scrollIntoView({ behavior: 'smooth' });
         return;
     }
-    const map = {
-        home: 'Home', game: 'Game', useful: 'Useful',
+    function switchTab(name) {
+        const map = {
+        home: 'Home', game: 'Game', useful: 'Useful', blog: 'Blog',
         reviews: 'Reviews', report: 'Report', profile: 'Profile'
     };
+    closeMenu();
+    if (name !== 'game') saveGameRound();  // ушли с игры — сохраняем партиальный раунд
+    if (name === 'suggest') {
+        // «Предложить миф» живёт на главной — показываем главную и прокручиваем к форме
+        showPanel('Home');
+        const s = document.getElementById('suggest');
+        if (s) s.scrollIntoView({ behavior: 'smooth' });
+        return;
+    };
     showPanel(map[name] || 'Home');
+    if (name === 'blog') fetchBlogPosts();
     if (name === 'game') loadGameOnce();
 }
 
@@ -815,9 +826,24 @@ function doAuth() {
         if (data.status === 'ok' || data.username) {
             status.textContent = authMode === 'login' ? T('welcome') : T('created');
             status.className = 'auth-status ok';
-            currentUser = data.username || username;
-            try { localStorage.setItem('veraUser', currentUser); } catch (e) {}
-            showCabinet(currentUser);
+            const currentUser = data.username || username;
+
+try {
+    // 1. Сохраняем в localStorage (для быстрого доступа JS)
+    localStorage.setItem('veraUser', currentUser);
+    
+    // 2. САМОЕ ВАЖНОЕ: Сохраняем в Cookie (чтобы сервер узнал пользователя)
+    document.cookie = 'pp_user=' + encodeURIComponent(currentUser) + '; path=/; max-age=604800';
+    
+    // 3. Теперь показываем кабинет и грузим профиль
+    showCabinet(currentUser);
+    loadProfile(currentUser);
+} catch (e) {
+    console.error('Ошибка сохранения сессии:', e);
+    // Даже если localStorage сломался, куки могли записаться. Пробуем показать профиль.
+    showCabinet(currentUser);
+    loadProfile(currentUser);
+}
             loadProfile(currentUser);
         } else {
             status.textContent = data.error || T('auth_fail');
@@ -1241,6 +1267,7 @@ let gameLoaded = false;
 // Раунд для отправки на сервер: копим ответы, каждые 5 — сохраняем
 let roundScore = 0;
 let roundTotal = 0;
+let usedQuestionIds = ; 
 
 const gameStatement = document.getElementById('gameStatement');
 const gameFeedback = document.getElementById('gameFeedback');
@@ -1252,7 +1279,59 @@ const gameLevelEl = document.getElementById('gameLevel');
 const btnNext = document.getElementById('btnNext');
 const btnMyth = document.getElementById('btnMyth');
 const btnTruth = document.getElementById('btnTruth');
+// --- НОВАЯ ФУНКЦИЯ: ЗАГРУЗКА ВОПРОСА ---
+async function loadNextQuestion() {
+    const currentLevel = GAME_LEVELS[levelIndex];
+    const maxDiff = currentLevel.maxDifficulty;
 
+    // Формируем строку ID через запятую для отправки на сервер
+    const usedIdsString = usedQuestionIds.join(',');
+
+    try {
+        // 1. Запрос к серверу (тот самый /api/game/question, который мы создали в server.py)
+        const res = await fetch(`/api/game/question?max_diff=${maxDiff}&used_ids=${usedIdsString}`);
+        const data = await res.json();
+
+        if (data.question) {
+            currentQuestion = data.question;
+            
+            // ВАЖНО: Добавляем ID полученного вопроса в наш список "уже было"
+            usedQuestionIds.push(data.question.id);
+            
+            // Обновляем интерфейс
+            gameStatement.innerText = currentQuestion.statement;
+            gameVerdict.innerText = ''; // Очищаем вердикт
+            gameExplain.innerText = ''; // Очищаем объяснение
+            gameFeedback.innerText = '';
+            
+            // Сбрасываем кнопки в активное состояние
+            btnMyth.disabled = false;
+            btnTruth.disabled = false;
+            btnMyth.classList.remove('disabled');
+            btnTruth.classList.remove('disabled');
+            
+            gameLoaded = true;
+        } else {
+            // Если сервер сказал "вопросов нет"
+            gameStatement.innerText = "Вопросы закончились! Ты настоящий эксперт!";
+            btnMyth.disabled = true;
+            btnTruth.disabled = true;
+        }
+    } catch (error) {
+        console.error('Ошибка загрузки вопроса:', error);
+        gameStatement.innerText = "Ошибка соединения с базой данных. Используем локальный запас...";
+        
+        // РЕЗЕРВ: Если сервер упал, берем из QUESTIONS_FALLBACK
+        const unusedFallback = QUESTIONS_FALLBACK.filter(q => !usedQuestionIds.includes(q.statement));
+        if (unusedFallback.length > 0) {
+            const q = unusedFallback[Math.floor(Math.random() * unusedFallback.length)];
+            currentQuestion = q;
+            usedQuestionIds.push(q.statement); // Для fallback запоминаем текст
+            gameStatement.innerText = q.statement;
+            gameLoaded = true;
+        }
+    }
+}
 function currentLevel() { return GAME_LEVELS[levelIndex]; }
 
 function gameLevelName(lvl) {
@@ -1314,6 +1393,7 @@ function saveGameRound() {
 
 function answer(userSaysTruth) {
     if (!currentQuestion) return;
+
     const correct = userSaysTruth === currentQuestion.truth;
     btnMyth.disabled = true;
     btnTruth.disabled = true;
@@ -1324,12 +1404,12 @@ function answer(userSaysTruth) {
         correctTotal++;
     } else {
         gameStreak = 0;
-        bumpGameMisses();   // промах — плюс к дневному счётчику полоски
+        bumpGameMisses();
     }
+
     gameScoreEl.textContent = gameScore;
     gameStreakEl.textContent = gameStreak;
 
-    // Считаем раунд: каждые 5 ответов — отправляем результат на сервер
     roundTotal++;
     if (correct) roundScore++;
     if (roundTotal >= 5) saveGameRound();
@@ -1337,16 +1417,19 @@ function answer(userSaysTruth) {
     maybeLevelUp();
 
     gameVerdict.textContent = correct ? T('game_right') : T('game_wrong');
-    gameVerdict.className = 'game-verdict ' + (correct ? 'right' : 'wrong');
-    if (correct) burstConfetti();   // конфетти за верный ответ 🎉
+    gameVerdict.className = 'game-verdict' + (correct ? ' right' : ' wrong');
+
+    if (correct) burstConfetti();
 
     const realVerdict = currentQuestion.truth ? T('game_true') : T('game_myth');
     gameExplain.textContent = realVerdict + '. ' + currentQuestion.explain;
 
     gameFeedback.hidden = false;
     btnNext.hidden = false;
+    setTimeout(() => {
+        loadNextQuestion(); 
+    }, 2000);
 }
-
 function loadGameQuestions() {
     fetch('/api/game/questions')
     .then(function (r) { return r.json(); })
@@ -1470,3 +1553,126 @@ if (langSelect) {
     });
 }
 setLanguage(currentLang);
+// ============================================================
+// БЛОГ ВЕРЫ
+// ============================================================
+let blogPosts = [];
+
+async function fetchBlogPosts() {
+    const listEl = document.getElementById('blogPostsList');
+    if (!listEl) return;
+    try {
+        const res = await fetch('/api/posts');
+        const data = await res.json();
+        blogPosts = data.posts || [];
+        renderBlogPosts();
+    } catch (e) {
+        listEl.innerHTML = '<p class="blog-empty">Не удалось загрузить посты 😔</p>';
+    }
+}
+
+function renderBlogPosts() {
+    const listEl = document.getElementById('blogPostsList');
+    if (!listEl) return;
+
+    if (!blogPosts.length) {
+        listEl.innerHTML = '<p class="blog-empty">Постов пока нет — Вера скоро напишет первую заметку 💜</p>';
+        return;
+    }
+
+    const likedPosts = JSON.parse(localStorage.getItem('blog_likes') || '[]');
+    listEl.innerHTML = blogPosts.map(p => `
+        <article class="blog-post">
+            <h4 class="blog-post-title"></h4>
+            <div class="blog-post-meta">${p.date} · ${p.author}</div>
+            <div class="blog-post-content"></div>
+            <div class="blog-post-footer">
+                <button class="blog-like-btn ${likedPosts.includes(p.row_index) ? 'liked' : ''}"
+                        onclick="likeBlogPost(${p.row_index}, this)"
+                        ${likedPosts.includes(p.row_index) ? 'disabled' : ''}>
+                    💜 <span>${p.likes}</span>
+                </button>
+            </div>
+        </article>
+    `).join('');
+}
+
+async function likeBlogPost(rowIndex, btn) {
+    const likedPosts = JSON.parse(localStorage.getItem('blog_likes') || '[]');
+    if (likedPosts.includes(rowIndex)) return;
+
+    try {
+        const res = await fetch('/api/post/like', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ row_index: rowIndex })
+        });
+        const data = await res.json();
+        if (data.status === 'ok') {
+            likedPosts.push(rowIndex);
+            localStorage.setItem('blog_likes', JSON.stringify(likedPosts));
+            btn.classList.add('liked');
+            btn.disabled = true;
+            btn.querySelector('span').textContent = data.likes;
+        }
+    } catch (e) { /* тихо игнорируем — лайк не критичен */ }
+}
+
+async function createBlogPost() {
+    const title = document.getElementById('blogPostTitle').value.trim();
+    const content = document.getElementById('blogPostContent').value.trim();
+    const status = document.getElementById('blogPostStatus');
+    // Берем имя из localStorage (оно должно быть сохранено при ВХОДЕ в систему)
+    const username = localStorage.getItem('veraUser') || ''; 
+
+    if (!title || !content) {
+        status.textContent = 'Заполните заголовок и текст';
+        return;
+    }
+
+    try {
+        const res = await fetch('/api/post', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title, content, username })
+        });
+        const data = await res.json();
+        
+        if (data.status === 'ok') { // ИСПРАВЛЕНО: ) вместо }
+            document.getElementById('blogPostTitle').value = '';
+            document.getElementById('blogPostContent').value = '';
+            status.textContent = '✅ ' + data.message;
+            fetchBlogPosts(); // Обновляем список постов
+        } else {
+            status.textContent = data.error || 'Ошибка сервера';
+        }
+    } catch (e) {
+        console.error(e);
+        status.textContent = 'Ошибка отправки (проверьте консоль)';
+    }
+}
+    // Показ формы «Написать пост» только админам
+// Показ формы «Написать пост» только админам
+(function initBlogAdmin() {
+    const form = document.getElementById('blogAdminForm'); // ИСПРАВЛЕНО: getElementById
+    if (!form) return;
+
+    const user = localStorage.getItem('veraUser');
+    const admins = ['admin', 'vera']; // Впиши сюда свои логины
+    
+    if (user && admins.includes(user.toLowerCase())) {
+        form.hidden = false;
+    } else {
+        form.hidden = true;
+    }
+})();
+    const form = document.getElementById('blogAdminForm');
+    if (!form) return;
+    const user = (document.cookie.match(/pp_user=([^;]+)/) || [])[1];
+    const username = user ? decodeURIComponent(user) : (localStorage.getItem('veraUser') || '');
+    const admins = ['admin', 'vera'];   // впиши свои админ-логины — те же, что в ADMIN_USERS на сервере
+    if (username && admins.includes(username.toLowerCase())) {
+        form.hidden = false;
+    }
+})();
+
