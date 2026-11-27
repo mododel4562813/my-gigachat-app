@@ -303,10 +303,10 @@
                             </label>
                         </div>
                         <div class="cabinet-head-info">
-    <h3 id="cabinetName">Гость</h3>
-    <span class="cabinet-level-chip" id="cabinetLevelChip">🌱 Новичок</span>
-    <span class="cabinet-level-chip" id="cabinetStreakChip">🔥 Серия: 0 дн.</span>
-    <span class="cabinet-level-chip" id="gameLevelChip"></span>
+                            <h3 id="cabinetName">Гость</h3>
+                            <span class="cabinet-level-chip" id="cabinetLevelChip">🌱 Новичок</span>
+                            <span class="cabinet-level-chip" id="cabinetStreakChip">🔥 Серия: 0 дн.</span>
+                            <span class="cabinet-level-chip" id="gameLevelChip"></span>
                         </div>
                         <button class="btn-logout" onclick="logout()">Выйти</button>
                     </div>
@@ -316,7 +316,7 @@
                     <div class="cabinet-progress">
                         <div class="cabinet-progress-label">
                             <span>До следующего уровня</span>
-                            <span id="progressText">0 / 20</span>
+                            <span id="progressText">0 / 100</span>
                         </div>
                         <div class="cabinet-progress-bar">
                             <div class="cabinet-progress-fill" id="progressFill" style="width: 0%;"></div>
@@ -373,6 +373,6 @@
         </footer>
     </div>
 
-    <script src="{{ url_for('static', filename='script.js') }}?v=7"></script>
+    <script src="{{ url_for('static', filename='script.js') }}?v=9"></script>
 </body>
 </html>
