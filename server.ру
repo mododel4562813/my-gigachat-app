@@ -30,6 +30,19 @@ load_dotenv(os.path.join(BASE_DIR, '.env'))
 CERT_PATH = os.path.join(BASE_DIR, 'russia_trusted_root.pem')
 
 app = Flask(__name__)
+# Секретный ключ — нужен, чтобы сервер запоминал, кто админ
+app.secret_key = os.getenv("SECRET_KEY", "pomenyay-eto-na-sluchainuyu-stroku-2026")
+
+# Список логинов, которым разрешено писать посты в Блог Веры
+ADMIN_USERS = {"admin"}  # сюда впиши свои админ-логины, например {"admin", "vera"}
+def current_user():
+    """Возвращает имя пользователя из сессии (или None для гостя)."""
+    return (request.cookies.get('pp_user') or '').strip()[:50] or None
+
+
+def is_admin(username):
+    """Проверяет, входит ли пользователь в список админов."""
+    return bool(username) and username.lower() in {a.lower() for a in ADMIN_USERS}
 
 GIGACHAT_CLIENT_ID = os.getenv("GIGACHAT_CLIENT_ID", "").strip().strip('"').strip("'")
 GIGACHAT_CLIENT_SECRET = os.getenv("GIGACHAT_CLIENT_SECRET", "").strip().strip('"').strip("'")
@@ -1785,7 +1798,112 @@ def debug_gigachat():
         info["result"] = f"Запрос не дошёл: {repr(e)[:200]}"
     return jsonify(info)
 
+# ============================================================
+# БЛОГ ВЕРЫ (лист Posts: Date, Title, Content, Author, Likes)
+# ============================================================
+BLOG_HEADERS = ["Date", "Title", "Content", "Author", "Likes"]
 
+
+def _blog_worksheet():
+    """Открывает лист Posts и гарантирует, что заголовки на месте."""
+    sheet = get_sheet()
+    if sheet is None:
+        return None
+    ws = ensure_worksheet(sheet, "Posts")
+    if ws is None:
+        return None
+    ensure_headers(ws, BLOG_HEADERS)
+    return ws
+
+
+@app.route('/api/posts')
+def get_posts():
+    """Отдаёт все посты блога. Новые сверху. row_index нужен для лайков."""
+    ws = _blog_worksheet()
+    if ws is None:
+        return jsonify({"posts": []})
+    try:
+        rows = ws.get_all_values()
+        headers = [str(h).strip() for h in rows[0]] if rows else BLOG_HEADERS
+        posts = []
+        for i, row in enumerate(rows[1:], start=2):   # start=2 — реальный номер строки
+            while len(row) < len(headers):
+                row.append("")
+            item = dict(zip(headers, row))
+            if not str(item.get("Title", "")).strip():
+                continue  # пропускаем пустые строки
+            posts.append({
+                "row_index": i,
+                "date": str(item.get("Date", "")),
+                "title": str(item.get("Title", "")),
+                "content": str(item.get("Content", "")),
+                "author": str(item.get("Author", "") or "Вера"),
+                "likes": int(float(item.get("Likes") or 0))
+            })
+        posts.reverse()  # новые сверху
+        return jsonify({"posts": posts[:50]})
+    except Exception:
+        traceback.print_exc()
+        return jsonify({"posts": []})
+
+
+@app.route('/api/post', methods=['POST'])
+def add_post():
+    """Создание поста — только для админов."""
+    username = current_user()
+    if not is_admin(username):
+        return jsonify({"error": "Писать посты может только команда Веры"}), 403
+
+    data = request.get_json() or {}
+    title = str(data.get('title', '')).strip()[:200]
+    content = str(data.get('content', '')).strip()[:3000]
+
+    if not title or not content:
+        return jsonify({"error": "Заполните заголовок и текст"}), 400
+
+    ws = _blog_worksheet()
+    if ws is None:
+        return jsonify({"error": "База недоступна"}), 503
+    try:
+        append_row_by_headers(ws, {
+            "Date": datetime.now().strftime("%d.%m.%Y %H:%M"),
+            "Title": title,
+            "Content": content,
+            "Author": username,
+            "Likes": 0
+        })
+        return jsonify({"status": "ok", "message": "Пост опубликован!"})
+    except Exception:
+        traceback.print_exc()
+        return jsonify({"error": "Не удалось сохранить пост"}), 500
+
+
+@app.route('/api/post/like', methods=['POST'])
+def like_post():
+    """Ставит лайк посту по номеру строки в таблице."""
+    data = request.get_json() or {}
+    try:
+        row_index = int(data.get('row_index', 0))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Некорректный пост"}), 400
+    if row_index < 2:
+        return jsonify({"error": "Некорректный пост"}), 400
+
+    ws = _blog_worksheet()
+    if ws is None:
+        return jsonify({"error": "База недоступна"}), 503
+    try:
+        headers = [str(h).strip() for h in (ws.row_values(1) or BLOG_HEADERS)]
+        if "Likes" not in headers:
+            return jsonify({"error": "Колонка Likes не найдена"}), 400
+        likes_col = headers.index("Likes") + 1
+        raw = ws.cell(row_index, likes_col).value
+        current = int(float(raw)) if raw and str(raw).strip() else 0
+        ws.update_cell(row_index, likes_col, current + 1)
+        return jsonify({"status": "ok", "likes": current + 1})
+    except Exception:
+        traceback.print_exc()
+        return jsonify({"error": "Не удалось поставить лайк"}), 500
 # Глобальная защита: если где-то случится ошибка — сервер не упадёт целиком.
 @app.errorhandler(Exception)
 def handle_all_errors(e):
