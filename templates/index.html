@@ -4,10 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Перепроверим — Не верь, а проверь</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=23">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=24">
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans:wght@400;700&display=swap" rel="stylesheet">
     <script>
-        // Применяем тёмный фон до отрисовки — защита от «мигания» светлым
         try {
             const t = localStorage.getItem('theme');
             if (t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
@@ -15,6 +14,127 @@
             }
         } catch (e) { /* приватный режим — просто игнорируем */ }
     </script>
+
+    <style>
+        /* ============================================================
+           ИСПРАВЛЕНИЕ: стили для вкладки «Полезная информация»
+           (этих классов не было в style.css — из-за этого съезжала страница)
+           ============================================================ */
+
+        .useful-section { display: block; }
+
+        /* --- Вера с лупой + заголовок --- */
+        .vera-hero {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 22px;
+        }
+        .vera-hero-img {
+            width: 120px;
+            max-width: 30vw;
+            border-radius: 20px;
+            flex-shrink: 0;
+        }
+        .vera-hero-text { flex: 1; min-width: 0; }
+        .useful-title {
+            font-size: 1.25rem;
+            font-weight: 800;
+            margin: 0 0 4px 0;
+            color: var(--text);
+        }
+        .useful-sub {
+            margin: 0;
+            color: var(--text-muted);
+            font-size: 0.92rem;
+        }
+
+        /* --- Аккордеон --- */
+        .accordion {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .acc-item {
+            background: var(--inner);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            overflow: hidden;
+        }
+        .acc-item summary {
+            padding: 14px 16px;
+            font-weight: 700;
+            cursor: pointer;
+            list-style: none;           /* убираем дефолтный маркер */
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text);
+            transition: background 0.2s;
+        }
+        .acc-item summary::-webkit-details-marker { display: none; } /* Safari */
+        .acc-item summary::before {
+            content: '▶';
+            font-size: 0.7rem;
+            color: var(--primary);
+            transition: transform 0.2s;
+            flex-shrink: 0;
+        }
+        .acc-item[open] summary::before { transform: rotate(90deg); }
+        .acc-item summary:hover { background: var(--primary-soft); }
+
+        .acc-body {
+            padding: 4px 16px 16px 36px;
+            color: var(--text);
+            font-size: 0.95rem;
+            line-height: 1.55;
+            word-break: break-word;
+            overflow-wrap: break-word;
+        }
+        .acc-body p { margin: 0 0 10px 0; }
+        .acc-body p:last-child { margin-bottom: 0; }
+
+        /* --- Список внутри аккордеона --- */
+        .useful-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .useful-list li {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+        }
+        .useful-list li::before {
+            content: '';
+            width: 7px;
+            height: 7px;
+            min-width: 7px;
+            background: var(--primary);
+            border-radius: 50%;
+            margin-top: 8px;
+            flex-shrink: 0;
+        }
+        .useful-list strong { font-weight: 700; }
+
+        /* --- Мобильная версия --- */
+        @media (max-width: 480px) {
+            .vera-hero { flex-direction: column; text-align: center; }
+            .vera-hero-img { width: 100px; margin: 0 auto; }
+            .acc-body { padding-left: 16px; }
+        }
+
+        /* --- Заголовок игры (тоже отсутствовал в style.css) --- */
+        .game-title-main {
+            font-size: 1.3rem;
+            font-weight: 800;
+            text-align: center;
+            margin-bottom: 6px;
+        }
+    </style>
 </head>
 <body>
     <div class="background-blobs">
@@ -58,7 +178,7 @@
             <p class="slogan">Не верь, а проверь</p>
         </header>
 
-        <!-- ПОЛОСКА РЕЙТИНГА ПЛАТФОРМЫ (видна на всех вкладках, кроме главной) -->
+        <!-- ПОЛОСКА РЕЙТИНГА ПЛАТФОРМЫ -->
         <div class="platform-bar" id="platformBar" hidden>
             <div class="pb-item">
                 <span class="pb-icon pb-pulse">⭐</span>
@@ -92,7 +212,7 @@
 
         <main class="glass-card">
 
-            <!-- ===== ГЛАВНАЯ: проверка + предложение мифа ===== -->
+            <!-- ===== ГЛАВНАЯ ===== -->
             <div class="tab-panel active" id="panelHome">
                 <div class="disclaimer">
                     <p><span class="warn-icon">⚠️</span> <strong>Внимание!</strong> Это не медицинская консультация. При проблемах со здоровьем обязательно обратитесь к врачу.</p>
@@ -191,7 +311,6 @@
             <div class="tab-panel" id="panelUseful">
                 <section class="useful-section">
 
-                    <!-- Вера с лупой + заголовок -->
                     <div class="vera-hero">
                         <img src="{{ url_for('static', filename='vera-search.png') }}"
                              alt="Вера с лупой" class="vera-hero-img">
@@ -269,8 +388,6 @@
 
             <!-- ===== АККАУНТ ===== -->
             <div class="tab-panel" id="panelProfile">
-
-                <!-- Экран для НЕ вошедшего пользователя -->
                 <div id="authBox">
                     <div class="profile-welcome">
                         <div class="profile-avatar-big">👤</div>
@@ -292,7 +409,6 @@
                     <p id="authStatus" class="auth-status"></p>
                 </div>
 
-                <!-- Экран для ВОШЕДШЕГО пользователя -->
                 <div id="cabinet" class="hidden">
                     <div class="cabinet-header">
                         <div class="profile-avatar-wrap">
@@ -312,7 +428,6 @@
                     </div>
                     <p id="avatarStatus"></p>
 
-                    <!-- Прогресс до следующего уровня -->
                     <div class="cabinet-progress">
                         <div class="cabinet-progress-label">
                             <span>До следующего уровня</span>
@@ -323,7 +438,6 @@
                         </div>
                     </div>
 
-                    <!-- Статистика -->
                     <div class="cabinet-stats">
                         <div class="stat">
                             <span class="stat-num" id="statChecked">0</span>
@@ -339,7 +453,6 @@
                         </div>
                     </div>
 
-                    <!-- Активность за 7 дней -->
                     <div class="cabinet-activity">
                         <h4>📊 Активность за неделю</h4>
                         <div class="activity-chart">
@@ -351,19 +464,16 @@
                         </div>
                     </div>
 
-                    <!-- Достижения -->
                     <div class="cabinet-achievements">
                         <h4>🏆 Достижения</h4>
                         <div class="badges" id="badges"></div>
                     </div>
 
-                    <!-- История проверок -->
                     <div class="cabinet-history">
                         <h4>🕘 Последние проверки</h4>
                         <div id="historyList" class="history-list"></div>
                     </div>
                 </div>
-
             </div>
 
         </main>
