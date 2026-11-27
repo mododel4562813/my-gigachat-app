@@ -198,6 +198,30 @@ def cache_put(key, verdict, explanation):
 
 
 # ============================================================
+# КАЧЕСТВО ОТВЕТОВ (защита от нерелевантных фактов)
+# ============================================================
+def _relevant(explanation, user_text):
+    """Грубая проверка: объяснение хоть как-то пересекается с запросом."""
+    try:
+        q = set(_stem(w) for w in normalize_text(user_text).split() if len(w) > 3)
+        e = set(_stem(w) for w in normalize_text(explanation).split() if len(w) > 3)
+        return bool(q & e)
+    except Exception:
+        return True
+
+
+def _usable(result, user_text):
+    """Гейт качества: объяснение должно быть достаточно длинным
+    и хоть как-то относиться к запросу."""
+    if not result:
+        return False
+    expl = str(result.get("explanation", "")).strip()
+    if len(expl) < 40:
+        return False
+    return _relevant(expl, user_text)
+
+
+# ============================================================
 # GIGACHAT
 # ============================================================
 _token_cache = {"token": None, "time": 0}
@@ -752,15 +776,25 @@ def check_claim():
     result = None
     try:
         result = find_fact(norm_key)
+        if not _usable(result, text_lower):
+            print("⚠️ facts.py: слабый или нерелевантный ответ — пропускаю")
+            result = None
     except Exception:
         result = None
+
     if not result:
         cached = cache_get(norm_key)
         if cached:
             result = {"source": "cache", "verdict": cached["verdict"],
                       "explanation": cached["explanation"]}
+        if not _usable(result, text_lower):
+            result = None
+
     if not result:
         result = search_sheets(norm_key)
+        if not _usable(result, text_lower):
+            result = None
+
     if not result:
         result = ask_gigachat(text_lower)
         if result and result.get("verdict") not in ("НЕЗНАЮ", None):
@@ -889,40 +923,59 @@ def suggest():
                     "message": "Спасибо! Миф ушёл на проверку 💜"})
 
 
+# ============================================================
+# ВОПРОСЫ ИГРЫ (с кэшем пула и фильтром сложности)
+# ============================================================
+_q_cache = {"data": None, "ts": 0}
+Q_CACHE_TTL = 300  # 5 минут — не читаем таблицу на каждый вопрос
+
+
 @app.route('/api/game/questions')
 def game_questions():
-    if not GS_CLIENT:
-        return jsonify({"questions": []})
-    try:
-        sheet = get_sheet()
-        if sheet is None:
-            return jsonify({"questions": []})
-        ws = ensure_worksheet(sheet, "Facts")
-        if ws is None:
-            return jsonify({"questions": []})
-        records = ws.get_all_records()
-        items = []
-        for row in records:
-            if str(row.get('Источник', '')).strip().lower() == "ai":
-                continue
-            claim = str(row.get('Утверждение', '')).strip()
-            verdict = _normalize_verdict(row.get('Вердикт', ''))
-            if not claim or verdict not in ("МИФ", "ПРАВДА"):
-                continue
+    now = time.time()
+    if _q_cache["data"] is None or now - _q_cache["ts"] > Q_CACHE_TTL:
+        _q_cache["data"] = None
+        if GS_CLIENT:
             try:
-                difficulty = int(row.get('Сложность') or 1)
-            except (TypeError, ValueError):
-                difficulty = 1
-            items.append({
-                "statement": claim,
-                "truth": verdict == "ПРАВДА",
-                "explain": str(row.get('Объяснение', ''))[:300],
-                "difficulty": max(1, min(3, difficulty))
-            })
-        random.shuffle(items)
-        return jsonify({"questions": items[:24]})
-    except Exception:
+                sheet = get_sheet()
+                if sheet is not None:
+                    ws = ensure_worksheet(sheet, "Facts")
+                    if ws is not None:
+                        items = []
+                        for row in ws.get_all_records():
+                            if str(row.get('Источник', '')).strip().lower() == "ai":
+                                continue
+                            claim = str(row.get('Утверждение', '')).strip()
+                            verdict = _normalize_verdict(row.get('Вердикт', ''))
+                            if not claim or verdict not in ("МИФ", "ПРАВДА"):
+                                continue
+                            try:
+                                difficulty = int(row.get('Сложность') or 1)
+                            except (TypeError, ValueError):
+                                difficulty = 1
+                            items.append({
+                                "statement": claim,
+                                "truth": verdict == "ПРАВДА",
+                                "explain": str(row.get('Объяснение', ''))[:300],
+                                "difficulty": max(1, min(3, difficulty))
+                            })
+                        if items:
+                            _q_cache["data"] = items
+                            _q_cache["ts"] = now
+            except Exception:
+                traceback.print_exc()
+
+    if _q_cache["data"] is None:
         return jsonify({"questions": []})
+
+    try:
+        max_diff = max(1, min(3, int(request.args.get('max_difficulty', 3))))
+    except (TypeError, ValueError):
+        max_diff = 3
+
+    items = [q for q in _q_cache["data"] if q["difficulty"] <= max_diff]
+    random.shuffle(items)
+    return jsonify({"questions": items[:60]})
 
 
 # ============================================================
@@ -953,13 +1006,28 @@ def game_result():
     return jsonify({"status": "ok"})
 
 
-LEVELS = [(0, "🌱 Новичок"), (20, "🔍 Доказатель"), (60, "👑 Хранитель истины")]
+# ============================================================
+# УРОВНИ И ИГРОВЫЕ РАНГИ (строгие)
+# ============================================================
+LEVELS = [(0, "🌱 Новичок"), (100, "🔍 Доказатель"),
+          (300, "🛡 Страж правды"), (700, "👑 Хранитель истины")]
+
+GAME_RANKS = [(0, "🌱 Новичок"), (50, "🧪 Знаток"), (120, "🔬 Исследователь"),
+              (250, "🧠 Профессор"), (500, "🏆 Легенда")]
 
 
 def level_name(points):
     current = LEVELS[0][1]
     for threshold, name in LEVELS:
         if points >= threshold:
+            current = name
+    return current
+
+
+def game_rank(score):
+    current = GAME_RANKS[0][1]
+    for threshold, name in GAME_RANKS:
+        if score >= threshold:
             current = name
     return current
 
@@ -985,7 +1053,8 @@ def profile():
 
     base = {"checked": 0, "suggested": 0, "points": 0, "level": "🌱 Новичок",
             "activity": [0] * 7, "streak": 0, "best_streak": 0,
-            "total_days": 0, "avatar": None}
+            "total_days": 0, "avatar": None,
+            "game_best": 0, "game_level": "🌱 Новичок"}
 
     if not GS_CLIENT:
         return jsonify(base)
@@ -1020,6 +1089,18 @@ def profile():
 
         points = checked * 2 + suggested * 5
 
+        # Лучший результат в игре — для игрового ранга
+        best_game = 0
+        try:
+            game_ws = ensure_worksheet(sheet, "GameScores")
+            if game_ws:
+                for row in game_ws.get_all_values()[1:]:
+                    if len(row) >= 2 and \
+                            str(row[0]).strip().lower() == username.strip().lower():
+                        best_game = max(best_game, int(float(row[1] or 0)))
+        except Exception:
+            best_game = 0
+
         streak_info = update_streak_in_sheet(username) or \
             {"streak": 0, "best_streak": 0, "total_days": 0, "avatar": None}
 
@@ -1029,7 +1110,9 @@ def profile():
             "streak": streak_info.get("streak", 0),
             "best_streak": streak_info.get("best_streak", 0),
             "total_days": streak_info.get("total_days", 0),
-            "avatar": streak_info.get("avatar")
+            "avatar": streak_info.get("avatar"),
+            "game_best": best_game,
+            "game_level": game_rank(best_game)
         })
     except Exception:
         traceback.print_exc()
@@ -1529,8 +1612,8 @@ ACHIEVEMENTS = [
      "desc": "Сыграть первый раунд в игру",
      "check": lambda s: s["games"] >= 1},
     {"id": "game_master", "emoji": "🏆", "name": "Мастер игры",
-     "desc": "Набрать 10+ очков за игру",
-     "check": lambda s: s["best_score"] >= 10},
+     "desc": "Набрать 50+ очков за игру",
+     "check": lambda s: s["best_score"] >= 50},
     {"id": "streak_3", "emoji": "🔥", "name": "Огонь",
      "desc": "Серия входов 3 дня",
      "check": lambda s: s["best_streak"] >= 3},
