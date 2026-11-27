@@ -936,3 +936,128 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
     .cabinet-stats { grid-template-columns: 1fr; }
     .platform-bar { grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 16px; }
 }
+/* ============================================================
+   ИСПРАВЛЕНИЕ: блок «Полезная информация» — жесткая фиксация
+   ============================================================ */
+.glass-card {
+    /* Гарантируем, что карточка не схлопывается и не «уезжает» */
+    width: 100%;
+    max-width: 780px; /* Не шире контейнера */
+    margin: 0 auto;   /* Центрируем, если нужно */
+    box-sizing: border-box;
+    display: block;
+}
+
+/* Заголовок «Полезная информация» — фиксируем высоту строки и отступы */
+.glass-card h3,
+.glass-card .section-title {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--text);
+    margin-top: 0;
+    margin-bottom: 16px;
+    line-height: 1.35;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* Иконка перед заголовком (если есть) — фиксируем размер и привязку */
+.glass-card h3 svg,
+.glass-card .section-title svg {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    display: block;
+}
+
+/* Список внутри карточки — убираем «разъезды» и делаем читаемым */
+.glass-card ul {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 16px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px; /* Расстояние между пунктами */
+}
+
+.glass-card ul li {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    color: var(--text);
+    word-break: break-word;
+    overflow-wrap: break-word;
+}
+
+/* Иконка пункта списка (треугольник/галочка) — фиксируем размер и позицию */
+.glass-card ul li::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    min-width: 8px;
+    min-height: 8px;
+    background: var(--primary);
+    border-radius: 2px;
+    margin-top: 4px; /* Выравнивание по вертикали */
+    flex-shrink: 0;
+}
+
+/* Ссылки внутри списка — делаем их заметными, но не ломающими верстку */
+.glass-card ul li a {
+    color: var(--primary);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+    font-weight: 600;
+    word-break: break-all;
+}
+
+.glass-card ul li a:hover {
+    color: var(--primary-hover);
+    text-decoration-thickness: 1.5px;
+}
+
+/* Блок с предупреждением (желтый) — фиксируем границы и отступы */
+.disclaimer {
+    width: 100%;
+    max-width: 780px;
+    margin: 24px auto 0 auto;
+    box-sizing: border-box;
+    border-left-width: 5px; /* Фиксируем толщину */
+    padding: 14px 18px;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    border-radius: 12px;
+    box-shadow: none; /* Убираем лишние тени, если они ломают сетку */
+}
+
+/* Подвал с копирайтом — фиксируем позицию и центрирование */
+.project-footer {
+    width: 100%;
+    max-width: 780px;
+    margin: 40px auto 0 auto;
+    text-align: center;
+    padding: 26px 0 10px;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    box-sizing: border-box;
+}
+/* ============================================================
+   ИСПРАВЛЕНИЕ: глобальные «костыли» для мобильных, чтобы не съезжало
+   ============================================================ */
+@media (max-width: 768px) {
+    .glass-card {
+        margin: 0 12px;
+        padding: 20px;
+    }
+    .disclaimer {
+        margin: 16px 12px 0 12px;
+        padding: 12px 16px;
+    }
+    .app-container {
+        padding: 60px 12px 30px;
+    }
+}
