@@ -1913,7 +1913,6 @@ def handle_all_errors(e):
         return jsonify({"error": str(e)[:300]}), e.code
     return jsonify({"error": "Внутренняя ошибка сервера"}), 500
 
-
 if __name__ == '__main__':
     print("🚀 Сервер запущен...")
     port = int(os.environ.get('PORT', 8080))
