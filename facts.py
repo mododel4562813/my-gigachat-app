@@ -1,3 +1,6 @@
+import re
+from collections import Counter
+
 # Локальная база фактов: (ключевые слова для поиска, вердикт, объяснение)
 FACTS = [
     # ---------- ЭКСТРЕННЫЕ СОСТОЯНИЯ ----------
@@ -178,8 +181,13 @@ FACTS = [
 ]
 
 
-def _stem(word):
-    """Грубая обрезка русских окончаний: 'вирусами' -> 'вирус'."""
+def _normalize_text(text: str) -> str:
+    """Приводит текст к нижнему регистру и убирает лишние символы."""
+    return re.sub(r'[^\w\s]', '', text.lower())
+
+
+def _stem(word: str) -> str:
+    """Упрощённый стемминг (обрезка окончаний)."""
     for suf in ("ами", "ями", "ого", "его", "ому", "ему", "ыми", "ими",
                 "ой", "ый", "ий", "ая", "яя", "ую", "юю", "ом", "ем",
                 "ах", "ях", "ей", "ов", "ев", "у", "ю", "а", "я", "ы",
@@ -190,37 +198,59 @@ def _stem(word):
 
 
 def find_fact(user_text: str):
-    """Строгий поиск: совпадение засчитывается только по смысловым корням.
-    Возвращает факт только если найдено минимум 2 общих корня."""
-    text = user_text.lower().replace(',', ' ').replace('.', ' ').replace('?', ' ').replace('!', ' ').replace(':', ' ')
-    query_words = [w for w in text.split() if len(w) > 3]
+    """
+    Поиск подходящего факта по запросу пользователя.
     
-    # Получаем корни слов запроса
-    query_stems = set(_stem(w) for w in query_words)
-    if not query_stems:
+    Логика:
+    1. Нормализация и стемминг запроса.
+    2. Быстрый фильтр: если найдено 3+ точных совпадения слов — возвращаем факт.
+    3. Если нет — считаем взвешенный score по стеммам и выбираем лучший.
+    4. Возвращаем факт только если score выше порога.
+    """
+    if not user_text or not user_text.strip():
         return None
 
+    query = _normalize_text(user_text)
+    query_words = query.split()
+    query_stems = [_stem(w) for w in query_words]
+
+    stop_words = {'и', 'в', 'на', 'не', 'но', 'а', 'что', 'как', 'это', 'для', 'то', 'с', 'к', 'по'}
+
     best_match = None
-    best_score = 0
+    best_score = 0.0
 
-    # 1. Перебираем ВСЕ факты, чтобы найти самый лучший (с максимальным score)
     for keywords, verdict, explanation in FACTS:
-        kw_stems = set(_stem(w) for w in keywords.split())
-        
-        # Считаем количество общих корней
-        common_roots = query_stems & kw_stems
-        score = len(common_roots)
+        kw_text = _normalize_text(keywords)
+        kw_words = kw_text.split()
+        kw_stems = [_stem(w) for w in kw_words]
 
-        # Обновляем лучший результат, если текущий факт лучше предыдущего
-        if score >= 2 and score > best_score:
-            best_match = (verdict, explanation)
+        # ЭТАП 1: Быстрый фильтр по точным словам
+        common_words_count = len(set(query_words) & set(kw_words))
+        if common_words_count >= 3:
+            return {"source": "local_base", "verdict": verdict, "explanation": explanation}
+
+        # ЭТАП 2: Взвешенный score по стеммам
+        query_counter = Counter(query_stems)
+        kw_counter = Counter(kw_stems)
+
+        score = 0.0
+        for stem in query_counter:
+            if stem in kw_counter:
+                # Редкие слова в запросе (встречаются 1 раз) дают больший вес
+                weight = 1.0 / (query_counter[stem] * 0.5 + 1)
+                score += kw_counter[stem] * weight
+
+        # Штраф за стоп-слова
+        for stem in query_stems:
+            if stem in stop_words:
+                score -= 0.3
+
+        if score > best_score:
             best_score = score
+            best_match = (verdict, explanation)
 
-    # 2. ТОЛЬКО ПОСЛЕ того, как цикл закончился, проверяем, нашли ли мы что-то
-    if best_match:
-        return {"source": "local_base",
-                "verdict": best_match[0],
-                "explanation": best_match[1]}
+    # Возвращаем только если набрали достаточно баллов
+    if best_match and best_score >= 1.5:
+        return {"source": "local_base", "verdict": best_match, "explanation": best_match}
+
     return None
-
-
