@@ -508,6 +508,15 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
     padding: 16px;
     margin-bottom: 14px;
 }
+.blog-post-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+}
+.blog-post-head .blog-post-title { margin: 0; }
 .blog-post-title {
     font-size: 1.1rem;
     font-weight: 800;
@@ -533,6 +542,14 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
     gap: 8px;
     margin-top: 12px;
 }
+.like-btn {
+    margin-top: 12px;
+    padding: 6px 14px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    border-radius: 999px;
+}
+.like-btn:disabled { opacity: 0.55; }
 .blog-like-btn {
     background: transparent;
     border: 1.5px solid var(--border);
@@ -714,6 +731,13 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 .comment-author { font-weight: 700; }
 .comment-header span:last-child { font-size: 0.78rem; color: var(--text-muted); }
 .comment-text { font-size: 0.95rem; word-break: break-word; }
+.comment-stars {
+    margin-top: 6px;
+    font-size: 0.9rem;
+    color: #f59e0b;
+    letter-spacing: 2px;
+    user-select: none;
+}
 
 /* ============================================================
    АККАУНТ И КАБИНЕТ
@@ -1143,6 +1167,8 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
     .acc-item summary { padding: 14px 40px 14px 14px; font-size: 0.95rem; }
     .acc-body { padding: 0 14px 14px; }
     .blog-post-footer { flex-wrap: wrap; }
+    .blog-post-head { align-items: flex-start; }
+    .like-btn { padding: 8px 16px; }
 
     /* Полоска рейтинга: тонкие строки на всю ширину */
     .platform-bar {
