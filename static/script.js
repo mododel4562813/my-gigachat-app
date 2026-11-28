@@ -43,7 +43,7 @@ const I18N = {
         slogan: 'Не верь, а проверь',
         attention: 'Внимание!',
         nav_home: '🔍 Проверка мифов', nav_game: '🎮 Миф vs Правда',
-        nav_useful: '📚 Полезная информация',
+        nav_useful: '📚 Полезная информация', nav_blog: '📝 Блог Веры',
         nav_reviews: '💬 Обсуждение', nav_report: '⚠️ Сообщить об ошибке', nav_profile: '👤 Аккаунт',
         disclaimer: 'Это не медицинская консультация. При проблемах со здоровьем обязательно обратитесь к врачу.',
         hero_title: 'Не уверен, правда это или миф?',
@@ -108,7 +108,7 @@ const I18N = {
         slogan: "DON'T BELIEVE, VERIFY",
         attention: 'Attention!',
         nav_home: '🔍 Myth Check', nav_game: '🎮 Myth vs Truth',
-        nav_useful: '📚 Useful Info',
+        nav_useful: '📚 Useful Info', nav_blog: "📝 Vera's Blog",
         nav_reviews: '💬 Discussions', nav_report: '⚠️ Report an Error', nav_profile: '👤 Account',
         disclaimer: 'This is not medical advice. For health issues, please consult a doctor.',
         hero_title: 'Not sure if it\u2019s true or a myth?',
@@ -173,7 +173,7 @@ const I18N = {
         slogan: 'НЕ ВЕРЫ, А ПРАВЕР',
         attention: 'Увага!',
         nav_home: '🔍 Праверка міфаў', nav_game: '🎮 Міф супраць Праўды',
-        nav_useful: '📚 Карысная інфармацыя',
+        nav_useful: '📚 Карысная інфармацыя', nav_blog: '📝 Блог Веры',
         nav_reviews: '💬 Абмеркаванне', nav_report: '⚠️ Паведаміць пра памылку', nav_profile: '👤 Акаўнт',
         disclaimer: 'Гэта не медыцынская кансультацыя. Пры праблемах са здароўем абавязкова звярніцеся да лекара.',
         hero_title: 'Не ўпэўнены, праўда гэта ці міф?',
@@ -238,7 +238,7 @@ const I18N = {
         slogan: '不要相信，要验证',
         attention: '注意！',
         nav_home: '🔍 事实核查', nav_game: '🎮 谣言 vs 真相',
-        nav_useful: '📚 有用信息',
+        nav_useful: '📚 有用信息', nav_blog: '📝 薇拉的博客',
         nav_reviews: '💬 讨论', nav_report: '⚠️ 报告错误', nav_profile: '👤 账户',
         disclaimer: '这不是医疗建议。如有健康问题，请务必咨询医生。',
         hero_title: '不确定这是真相还是谣言？',
@@ -320,6 +320,7 @@ function setLanguage(lang) {
     setText(document.querySelector('.menu a[data-tab="home"]'), T('nav_home'));
     setText(document.querySelector('.menu a[data-tab="game"]'), T('nav_game'));
     setText(document.querySelector('.menu a[data-tab="useful"]'), T('nav_useful'));
+    setText(document.querySelector('.menu a[data-tab="blog"]'), T('nav_blog'));
     setText(document.querySelector('.menu a[data-tab="reviews"]'), T('nav_reviews'));
     setText(document.querySelector('.menu a[data-tab="report"]'), T('nav_report'));
     setText(document.querySelector('.menu a[data-tab="profile"]'), T('nav_profile'));
@@ -471,7 +472,7 @@ if (menuBtn && menuEl) {
     });
 }
 
-const PANELS = ['Home', 'Game', 'Useful', 'Reviews', 'Report', 'Profile'];
+const PANELS = ['Home', 'Game', 'Useful', 'Blog', 'Reviews', 'Report', 'Profile'];
 
 function showPanel(name) {
     PANELS.forEach(function (p) {
@@ -503,7 +504,7 @@ function switchTab(name) {
         return;
     }
     const map = {
-        home: 'Home', game: 'Game', useful: 'Useful',
+        home: 'Home', game: 'Game', useful: 'Useful', blog: 'Blog',
         reviews: 'Reviews', report: 'Report', profile: 'Profile'
     };
     showPanel(map[name] || 'Home');
@@ -636,9 +637,16 @@ function sendCheck() {
         else if (verdict.includes('МИФ')) badge.classList.add('mif');
         else if (verdict.includes('СПОРНО')) badge.classList.add('sporno');
         else badge.classList.add('neznayu');
+        badge.hidden = false;
 
-        document.getElementById('claimText').textContent = text;
+        const claimEl = document.getElementById('claimText');
+        claimEl.textContent = text;
+        claimEl.hidden = false;
+
+        const box = document.getElementById('explanationBox');
         document.getElementById('explanationText').textContent = data.explanation || data.answer || '';
+        box.hidden = false;
+
         react(data.verdict || '');
         document.getElementById('challengeOpen').hidden = false;
         addHistory(text, verdict);   // запись в историю кабинета
@@ -1253,6 +1261,29 @@ const btnNext = document.getElementById('btnNext');
 const btnMyth = document.getElementById('btnMyth');
 const btnTruth = document.getElementById('btnTruth');
 
+// --- Режимы игры: Начальный / Специалист ---
+let gameMode = 'normal';
+
+function setGameMode(mode) {
+    if (mode !== 'normal' && mode !== 'specialist') mode = 'normal';
+    gameMode = mode;
+
+    const btnNormal = document.getElementById('modeNormal');
+    const btnSpec = document.getElementById('modeSpecialist');
+    if (btnNormal) btnNormal.classList.toggle('active', mode === 'normal');
+    if (btnSpec) btnSpec.classList.toggle('active', mode === 'specialist');
+
+    // Сбрасываем счёт и уровень — режимы играются отдельно
+    gameScore = 0;
+    gameStreak = 0;
+    correctTotal = 0;
+    levelIndex = 0;
+    if (gameScoreEl) gameScoreEl.textContent = '0';
+    if (gameStreakEl) gameStreakEl.textContent = '0';
+    showLevelUp();
+    nextQuestion();
+}
+
 function currentLevel() { return GAME_LEVELS[levelIndex]; }
 
 function gameLevelName(lvl) {
@@ -1277,6 +1308,15 @@ function showLevelUp() {
 }
 
 function pickNextQuestion() {
+    if (gameMode === 'specialist') {
+        // Специалист: только сложные вопросы (2-3), уровни не ограничивают
+        const hard = gameQueue.filter(function (q) { return (q.difficulty || 1) >= 2; });
+        const pool = hard.length ? hard : gameQueue;
+        if (!pool.length) {
+            return QUESTIONS_FALLBACK[Math.floor(Math.random() * QUESTIONS_FALLBACK.length)];
+        }
+        return pool[Math.floor(Math.random() * pool.length)];
+    }
     const maxDiff = currentLevel().maxDifficulty;
     const allowed = gameQueue.filter(function (q) { return (q.difficulty || 1) <= maxDiff; });
     const pool = allowed.length ? allowed : gameQueue;
