@@ -7,10 +7,10 @@
     --primary: #4f46e5;
     --primary-hover: #4338ca;
     --primary-soft: rgba(79, 70, 229, 0.12);
-    --bg-top: #f4f4f4;
-    --bg-bottom: #f9f9f9;
-    --surface: #ffffff;
-    --surface-solid: #f8f9fa;
+    --bg-top: #eef2ff;
+    --bg-bottom: #fdf2f8;
+    --surface: rgba(255, 255, 255, 0.85);
+    --surface-solid: #ffffff;
     --inner: #f9fafb;
     --text: #1f2937;
     --text-muted: #6b7280;
@@ -23,7 +23,7 @@
     --warning-bg: #fef3c7;
     --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
     --shadow-lg: 0 10px 30px rgba(79, 70, 229, 0.12);
-    --radius: 12px;
+    --radius: 20px;
 }
 
 /* ---------- Тёмная тема ---------- */
@@ -42,6 +42,11 @@ body.dark {
     --shadow-lg: 0 10px 30px rgba(0, 0, 0, 0.45);
 }
 
+/* Защита от «мигания» при тёмной теме */
+html.dark-preload body {
+    background: linear-gradient(135deg, #0f1226 0%, #1e1b4b 100%);
+}
+
 * {
     box-sizing: border-box;
     margin: 0;
@@ -57,6 +62,8 @@ body {
     background-attachment: fixed;
     transition: background 0.3s ease, color 0.3s ease;
 }
+
+.hidden { display: none !important; }
 
 /* ---------- Декоративные пятна на фоне ---------- */
 .background-blobs {
@@ -370,6 +377,7 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
     overflow-wrap: break-word;
 }
 .challenge-result .verdict-badge { margin-bottom: 10px; }
+.challenge-result .challenge-text { line-height: 1.55; }
 
 /* ---------- Предложить миф ---------- */
 .suggest-section {
@@ -555,7 +563,7 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 /* ============================================================
    ПОЛЕЗНАЯ ИНФОРМАЦИЯ
    ============================================================ */
-.useful-section { display: block; }
+.useful-section { display: block; line-height: 1.6; }
 
 .vera-hero {
     display: flex;
@@ -568,6 +576,8 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
     max-width: 30vw;
     border-radius: 20px;
     flex-shrink: 0;
+    animation: veraBob 3.5s ease-in-out infinite;
+    filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.15));
 }
 .vera-hero-text { flex: 1; min-width: 0; }
 .useful-title {
@@ -590,8 +600,14 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 .acc-item {
     background: var(--inner);
     border: 1px solid var(--border);
-    border-radius: 14px;
+    border-radius: 16px;
     overflow: hidden;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+.acc-item:hover { border-color: var(--primary-soft); }
+.acc-item[open] {
+    border-color: var(--primary);
+    box-shadow: 0 6px 18px rgba(79, 70, 229, 0.12);
 }
 .acc-item summary {
     padding: 14px 16px;
@@ -603,6 +619,8 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
     gap: 8px;
     color: var(--text);
     transition: background 0.2s;
+    -webkit-user-select: none;
+    user-select: none;
 }
 .acc-item summary::-webkit-details-marker { display: none; }
 .acc-item summary::before {
@@ -622,6 +640,7 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
     line-height: 1.55;
     word-break: break-word;
     overflow-wrap: break-word;
+    animation: accIn 0.3s ease;
 }
 .acc-body p { margin: 0 0 10px 0; }
 .acc-body p:last-child { margin-bottom: 0; }
@@ -650,6 +669,11 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
     flex-shrink: 0;
 }
 .useful-list strong { font-weight: 700; }
+
+@keyframes accIn {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
 
 /* ============================================================
    КОММЕНТАРИИ И ОТЗЫВЫ
@@ -918,6 +942,12 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 }
 .vk-link:hover { text-decoration: underline; }
 
+/* ---------- Имя Веры в приветствии ---------- */
+.vera-name {
+    color: var(--primary);
+    font-weight: 800;
+}
+
 /* ---------- Переключатель языка в меню ---------- */
 .lang-switcher {
     margin-top: 16px;
@@ -1015,7 +1045,7 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 }
 
 /* ============================================================
-   АНИМАЦИИ ВЕРЫ
+   АНИМАЦИИ ВЕРЫ И «СУПЕР-РЕЖИМ»
    ============================================================ */
 .mascot img {
     animation: veraBob 3.5s ease-in-out infinite;
@@ -1079,14 +1109,15 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
     left: -80%;
     width: 60%;
     height: 100%;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
-    transform: skewX(-25deg);
-    animation: shine 2s infinite;
+    background: linear-gradient(105deg,
+        transparent, rgba(255, 255, 255, 0.35), transparent);
+    transform: skewX(-20deg);
+    animation: btnShine 3.5s ease infinite;
 }
-@keyframes shine {
-    0% { left: -80%; }
-    50% { left: 120%; }
-    100% { left: -80%; }
+@keyframes btnShine {
+    0%   { left: -80%; }
+    55%  { left: 130%; }
+    100% { left: 130%; }
 }
 
 /* ============================================================
@@ -1096,17 +1127,106 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
     .glass-card { padding: 20px; }
 }
 
-@media (max-width: 480px) {
-    .app-container { padding: 60px 12px 30px; }
+@media (max-width: 640px) {
+    .app-container { padding: 84px 12px 30px; }
+    h1 { font-size: 1.4rem; }
     .mascot { flex-direction: column; text-align: center; }
     .mascot img { width: 120px; margin: 0 auto 16px; }
     .mascot-speech { max-width: 100%; }
-    .explanation-box { padding: 12px 14px; }
     .cabinet-stats { grid-template-columns: 1fr; }
-    .platform-bar { grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 16px; }
-    .vera-hero { flex-direction: column; text-align: center; }
-    .vera-hero-img { width: 100px; margin: 0 auto; }
-    .acc-body { padding-left: 16px; }
     .game-buttons { flex-direction: column; }
+    .btn-myth, .btn-truth { width: 100%; }
+    .explanation-box { padding: 12px 14px; }
+    .vera-hero { flex-direction: column; gap: 12px; text-align: center; }
+    .vera-hero-img { width: 84px; margin: 0 auto; }
+    .useful-title { font-size: 1.15rem; }
+    .acc-item summary { padding: 14px 40px 14px 14px; font-size: 0.95rem; }
+    .acc-body { padding: 0 14px 14px; }
     .blog-post-footer { flex-wrap: wrap; }
+
+    /* Полоска рейтинга: тонкие строки на всю ширину */
+    .platform-bar {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0;
+        max-width: none;
+        padding: 4px 16px;
+        margin: 0 2px 16px;
+        border-radius: 16px;
+    }
+    .pb-item {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 9px 0;
+        text-align: left;
+    }
+    .pb-item + .pb-item { border-top: 1px dashed var(--border); }
+    .pb-icon {
+        font-size: 22px;
+        width: 28px;
+        text-align: center;
+        flex-shrink: 0;
+    }
+    .pb-text {
+        flex: 1;
+        flex-direction: row;
+        align-items: baseline;
+        gap: 8px;
+        min-width: 0;
+    }
+    .pb-text b {
+        font-size: 15px;
+        max-width: none;
+        flex-shrink: 0;
+    }
+    .pb-text span {
+        font-size: 12.5px;
+        color: var(--text-muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Достижения — горизонтальная лента с прокруткой */
+    .badges {
+        display: flex;
+        overflow-x: auto;
+        gap: 12px;
+        padding-bottom: 12px;
+        scrollbar-width: thin;
+        scrollbar-color: var(--border) transparent;
+    }
+    .badges::-webkit-scrollbar { height: 6px; }
+    .badges::-webkit-scrollbar-track { background: transparent; }
+    .badges::-webkit-scrollbar-thumb {
+        background: var(--border);
+        border-radius: 3px;
+    }
+    .badge {
+        min-width: 130px;
+        flex-shrink: 0;
+        padding: 14px 10px;
+    }
+    .badge-emoji { font-size: 2rem; line-height: 1; }
+    .badge-name { font-size: 0.88rem; margin-top: 6px; }
+    .badge-desc { font-size: 0.76rem; margin-top: 4px; }
+    .cabinet-achievements {
+        padding-top: 12px;
+        border-top: 1px solid var(--border);
+    }
+}
+
+/* ============================================================
+   УВАЖЕНИЕ К БАТАРЕЙКЕ: анимации отключаются,
+   если в системе стоит «уменьшить движение»
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+    .mascot img, .logo-icon, #checkBtn::after,
+    .pb-icon.pb-pulse,
+    .vera-hero-img, .acc-body {
+        animation: none !important;
+    }
 }
