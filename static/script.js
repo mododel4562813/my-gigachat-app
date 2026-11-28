@@ -101,7 +101,14 @@ const I18N = {
         checks_word: 'Проверок',
         avatar_loading: 'Загружаем...', avatar_ok: 'Аватар обновлён! ✨', avatar_err: 'Ошибка соединения',
         pb_rating: 'рейтинг платформы', pb_best: 'лучший игрок',
-        pb_myth: 'миф дня', pb_misses: 'твои промахи сегодня'
+        pb_myth: 'миф дня', pb_misses: 'твои промахи сегодня',
+        blog_form_title: '✍️ Написать пост',
+        blog_title_ph: 'Заголовок поста', blog_content_ph: 'Текст поста...',
+        blog_publish: 'Опубликовать',
+        blog_sending: 'Публикуем...', blog_ok: 'Пост опубликован!',
+        blog_empty: 'Постов пока нет — загляните позже! 📝',
+        blog_load_fail: 'Не удалось загрузить посты 📡',
+        blog_like_err: 'Не удалось поставить лайк'
     },
     en: {
         title: 'Double-Check — Don\u2019t Believe, Verify',
@@ -143,7 +150,7 @@ const I18N = {
         comment_name: 'Your name', comment_text: 'Your comment...', send: 'Send',
         error_title: '🛠 Report an Error',
         error_sub: 'Found a typo or an inaccuracy? Tell us!',
-        error_ph: 'Describe the error: where you saw it and what\u2019s wrong...',
+        error_ph: "Describe the error: where you saw it and what\u2019s wrong...",
         error_ok: 'Thanks, your message has been sent! We\u2019ll look into it 💙',
         error_fail: "Couldn't send the message 📡",
         login: 'Login', register: 'Sign Up',
@@ -440,6 +447,15 @@ function setLanguage(lang) {
     setText(document.querySelector('.cabinet-achievements h4'), T('achv_title'));
     setText(document.querySelector('.cabinet-history h4'), T('history_title'));
 
+    // Блог Веры (переводы пока только в русской сборке — остальные падают на неё)
+    setText(document.querySelector('.blog-admin-form h4'), T('blog_form_title'));
+    const blogTitle = document.getElementById('blogPostTitle');
+    if (blogTitle) blogTitle.placeholder = T('blog_title_ph');
+    const blogContent = document.getElementById('blogPostContent');
+    if (blogContent) blogContent.placeholder = T('blog_content_ph');
+    const blogBtn = document.querySelector('.blog-admin-form .btn-secondary');
+    if (blogBtn) blogBtn.textContent = T('blog_publish');
+
     // Приветствие Веры на текущем языке
     if (speech) speech.innerHTML = mascotPhrase('hello');
 
@@ -491,6 +507,9 @@ function showPanel(name) {
         pb.hidden = (name === 'Home');
         if (name !== 'Home') updatePlatformBar();
     }
+
+    // Посты блога грузим при первом открытии вкладки
+    if (name === 'Blog') loadBlogPosts();
 }
 
 function switchTab(name) {
@@ -796,6 +815,18 @@ function sendError() {
 // ========================================================
 let authMode = 'login';
 
+// Cookie для серверной проверки админа (лист Posts, POST /api/post)
+function setAuthCookie(username) {
+    try {
+        document.cookie = 'pp_user=' + encodeURIComponent(username) +
+            '; path=/; max-age=31536000; SameSite=Lax';
+    } catch (e) {}
+}
+
+function clearAuthCookie() {
+    try { document.cookie = 'pp_user=; path=/; max-age=0'; } catch (e) {}
+}
+
 function switchAuthMode(mode) {
     authMode = mode;
     document.getElementById('tabLogin').classList.toggle('active', mode === 'login');
@@ -825,6 +856,7 @@ function doAuth() {
             status.className = 'auth-status ok';
             currentUser = data.username || username;
             try { localStorage.setItem('veraUser', currentUser); } catch (e) {}
+            setAuthCookie(currentUser);   // сервер узнаёт админа по этой cookie
             showCabinet(currentUser);
             loadProfile(currentUser);
         } else {
@@ -841,6 +873,7 @@ function doAuth() {
 function logout() {
     saveGameRound();  // если раунд не докончен — сохраняем перед выходом
     currentUser = null;
+    clearAuthCookie();
     try { localStorage.removeItem('veraUser'); } catch (e) {}
     document.getElementById('cabinet').classList.add('hidden');
     document.getElementById('authBox').classList.remove('hidden');
@@ -851,15 +884,28 @@ function logout() {
 
 // ========================================================
 // ЛИЧНЫЙ КАБИНЕТ — уровни, прогресс, статистика
+// Пороги совпадают с серверными LEVELS: 0 / 100 / 300 / 700
 // ========================================================
 const LEVELS_INFO = [
-    { name: { ru: '🌱 Новичок', en: '🌱 Beginner', be: '🌱 Пачатковец', zh: '🌱 新手' }, needed: 0,  next: 20 },
-    { name: { ru: '🔍 Доказатель', en: '🔍 Investigator', be: '🔍 Доказчык', zh: '🔍 调查员' }, needed: 20, next: 60 },
-    { name: { ru: '👑 Хранитель истины', en: '👑 Truth Keeper', be: '👑 Абаронца праўды', zh: '👑 真相守护者' }, needed: 60, next: null }
+    { name: { ru: '🌱 Новичок', en: '🌱 Beginner', be: '🌱 Пачатковец', zh: '🌱 新手' },
+      needed: 0,   next: 100 },
+    { name: { ru: '🔍 Доказатель', en: '🔍 Investigator', be: '🔍 Доказчык', zh: '🔍 调查员' },
+      needed: 100, next: 300 },
+    { name: { ru: '🛡 Страж правды', en: '🛡 Truth Guardian', be: '🛡 Абаронца праўды', zh: '🛡 真相卫士' },
+      needed: 300, next: 700 },
+    { name: { ru: '👑 Хранитель истины', en: '👑 Truth Keeper', be: '👑 Абаронца праўды', zh: '👑 真相守护者' },
+      needed: 700, next: null }
 ];
 
 function cabinetLevelName(lvl) {
     return (lvl.name && lvl.name[currentLang]) ? lvl.name[currentLang] : lvl.name.ru;
+}
+
+function levelIndexForPoints(points) {
+    if (points >= 700) return 3;
+    if (points >= 300) return 2;
+    if (points >= 100) return 1;
+    return 0;
 }
 
 function showCabinet(name) {
@@ -1076,13 +1122,16 @@ function loadProfile(username) {
         document.getElementById('statSuggested').textContent = suggested;
         document.getElementById('statPoints').textContent = points;
 
-        // Уровень: берём с сервера, иначе считаем по очкам
-        const level = data.level || cabinetLevelName(LEVELS_INFO[points >= 60 ? 2 : points >= 20 ? 1 : 0]);
+        // Уровень: берём с сервера (пороги 0/100/300/700)
+        const level = data.level || cabinetLevelName(LEVELS_INFO[levelIndexForPoints(points)]);
         document.getElementById('cabinetLevelChip').textContent = level;
 
+        // Игровой ранг из кабинета (серверные GAME_RANKS)
+        const gameChip = document.getElementById('gameLevelChip');
+        if (gameChip) gameChip.textContent = data.game_level || '🌱 Новичок';
+
         // Прогресс до следующего уровня
-        let li = 0;
-        if (points >= 60) li = 2; else if (points >= 20) li = 1;
+        const li = levelIndexForPoints(points);
         const lvl = LEVELS_INFO[li];
         if (lvl.next === null) {
             document.getElementById('progressText').textContent = T('progress_max');
@@ -1130,11 +1179,128 @@ function loadProfile(username) {
     });
 }
 
-// Если пользователь уже вошёл — сразу открываем кабинет
-if (currentUser) {
-    showCabinet(currentUser);
-    loadProfile(currentUser);
-    renderHistory();
+// ========================================================
+// БЛОГ ВЕРЫ (настоящий API /api/posts, /api/post, /api/post/like)
+// ========================================================
+let blogLoaded = false;
+
+function updateBlogAdminVisibility() {
+    const form = document.getElementById('blogAdminForm');
+    if (form) form.hidden = !currentUser;   // видна вошедшим; сервер сам отсеет не-админов
+}
+
+function loadBlogPosts() {
+    const list = document.getElementById('blogPostsList');
+    if (!list) return;
+    fetch('/api/posts')
+    .then(function (r) { return r.json(); })
+    .then(function (data) {
+        blogLoaded = true;
+        const posts = (data && data.posts) || [];
+        if (!posts.length) {
+            list.innerHTML = '<p class="review-subtitle">' + T('blog_empty') + '</p>';
+            return;
+        }
+        list.innerHTML = '';
+        posts.forEach(function (p) {
+            const article = document.createElement('article');
+            article.className = 'blog-post';
+
+            const head = document.createElement('div');
+            head.className = 'blog-post-head';
+
+            const title = document.createElement('h4');
+            title.className = 'blog-post-title';
+            title.textContent = p.title || '';
+
+            const meta = document.createElement('span');
+            meta.className = 'blog-post-meta';
+            meta.textContent = (p.date || '') + ' · ' + (p.author || 'Вера');
+
+            head.appendChild(title);
+            head.appendChild(meta);
+
+            const body = document.createElement('div');
+            body.className = 'blog-post-content';
+            body.style.whiteSpace = 'pre-wrap';   // сохраняем абзацы автора
+            body.textContent = p.content || '';
+
+            const like = document.createElement('button');
+            like.className = 'btn-ghost like-btn';
+            like.textContent = '💜 ' + (p.likes || 0);
+            like.addEventListener('click', function () {
+                like.disabled = true;   // один лайк за клик
+                fetch('/api/post/like', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ row_index: p.row_index })
+                })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    if (data.likes !== undefined) {
+                        like.textContent = '💜 ' + data.likes;
+                    } else {
+                        like.disabled = false;
+                        like.textContent = data.error || T('blog_like_err');
+                    }
+                })
+                .catch(function () {
+                    like.disabled = false;
+                    like.textContent = T('blog_like_err');
+                });
+            });
+
+            article.appendChild(head);
+            article.appendChild(body);
+            article.appendChild(like);
+            list.appendChild(article);
+        });
+    })
+    .catch(function () {
+        list.innerHTML = '<p class="review-subtitle">' + T('blog_load_fail') + '</p>';
+    });
+}
+
+function createBlogPost() {
+    if (!currentUser) return;
+    const title = document.getElementById('blogPostTitle').value.trim();
+    const content = document.getElementById('blogPostContent').value.trim();
+    const status = document.getElementById('blogPostStatus');
+
+    if (!title || !content) {
+        status.textContent = T('challenge_short');
+        return;
+    }
+
+    const btn = document.querySelector('.blog-admin-form .btn-secondary');
+    btn.disabled = true;
+    btn.textContent = T('blog_sending');
+
+    fetch('/api/post', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: title, content: content })
+    })
+    .then(function (r) { return r.json().then(function (data) {
+        return { ok: r.ok, data: data };
+    }); })
+    .then(function (res) {
+        if (res.ok && res.data.status === 'ok') {
+            status.textContent = T('blog_ok');
+            document.getElementById('blogPostTitle').value = '';
+            document.getElementById('blogPostContent').value = '';
+            loadBlogPosts();   // новый пост сразу в ленте
+        } else {
+            status.textContent = (res.data && res.data.error) || T('blog_load_fail');
+        }
+    })
+    .catch(function () {
+        status.textContent = T('blog_load_fail');
+    })
+    .finally(function () {
+        btn.disabled = false;
+        btn.textContent = T('blog_publish');
+    });
 }
 
 // ========================================================
@@ -1199,6 +1365,15 @@ function loadComments() {
             body.textContent = c.text || '';
 
             bodyWrap.appendChild(head); bodyWrap.appendChild(body);
+
+            // Оценка в звёздах (сервер присылает rating 1–5)
+            if (c.rating) {
+                const stars = document.createElement('div');
+                stars.className = 'comment-stars';
+                stars.textContent = '★'.repeat(Math.max(1, Math.min(5, Number(c.rating) || 0)));
+                bodyWrap.appendChild(stars);
+            }
+
             div.appendChild(bodyWrap);
             list.appendChild(div);
         });
@@ -1509,4 +1684,16 @@ if (langSelect) {
         setLanguage(this.value);
     });
 }
+
+// ========================================================
+// СТАРТ: восстанавливаем вход и настраиваем блог
+// ========================================================
+if (currentUser) {
+    setAuthCookie(currentUser);   // чтобы сервер видел, кто вошёл (для постов в блоге)
+    showCabinet(currentUser);
+    loadProfile(currentUser);
+    renderHistory();
+}
+
+updateBlogAdminVisibility();
 setLanguage(currentLang);
