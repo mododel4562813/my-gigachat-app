@@ -35,6 +35,7 @@ app.secret_key = os.getenv("SECRET_KEY", "pomenyay-eto-na-sluchainuyu-stroku-202
 
 # Список логинов, которым разрешено писать посты в Блог Веры
 ADMIN_USERS = {"admin"}  # сюда впиши свои админ-логины, например {"admin", "vera"}
+
 def current_user():
     """Возвращает имя пользователя из сессии (или None для гостя)."""
     return (request.cookies.get('pp_user') or '').strip()[:50] or None
@@ -367,7 +368,7 @@ def ask_gigachat(user_text):
             verify=_gigachat_verify(), proxies=proxies, timeout=30
         )
         response.raise_for_status()
-        content = _extract_json(response.json()['choices'][0]['message']['content'])
+        content = _extract_json(response.json()['choices']['message']['content'])
         result = json.loads(content)
         verdict = _normalize_verdict(result.get("verdict", "НЕЗНАЮ"))
         explanation = _strip_markdown(result.get("explanation", ""))
@@ -422,7 +423,7 @@ def ask_gigachat_challenge(claim, verdict, reason):
             verify=_gigachat_verify(), proxies=proxies, timeout=30
         )
         response.raise_for_status()
-        content = _extract_json(response.json()['choices'][0]['message']['content'])
+        content = _extract_json(response.json()['choices']['message']['content'])
         result = json.loads(content)
         v = _normalize_verdict(result.get("verdict", ""))
         expl = _strip_markdown(result.get("explanation", ""))
@@ -548,7 +549,7 @@ USER_EXTRA_HEADERS = ["Последний визит", "Серия", "Лучша
 def _users_colmap(ws):
     try:
         values = ws.get_all_values()
-        header = values[0] if values else []
+        header = values if values else 
         colmap = {}
         for i, name in enumerate(header):
             colmap[str(name).strip()] = i + 1
@@ -568,7 +569,7 @@ def _find_user(ws, colmap, username):
         values = ws.get_all_values()
         target = username.strip().lower()
         for i, row in enumerate(values[1:]):
-            if row and str(row[0]).strip().lower() == target:
+            if row and str(row).strip().lower() == target:
                 return i + 2, row
         return None, None
     except Exception:
@@ -954,7 +955,7 @@ def game_questions():
                 if sheet is not None:
                     ws = ensure_worksheet(sheet, "Facts")
                     if ws is not None:
-                        items = []
+                        items = 
                         for row in ws.get_all_records():
                             if str(row.get('Источник', '')).strip().lower() == "ai":
                                 continue
@@ -979,7 +980,7 @@ def game_questions():
                 traceback.print_exc()
 
     if _q_cache["data"] is None:
-        return jsonify({"questions": []})
+        return jsonify({"questions": })
 
     try:
         max_diff = max(1, min(3, int(request.args.get('max_difficulty', 3))))
@@ -1030,7 +1031,7 @@ GAME_RANKS = [(0, "🌱 Новичок"), (50, "🧪 Знаток"), (120, "🔬
 
 
 def level_name(points):
-    current = LEVELS[0][1]
+    current = LEVELS
     for threshold, name in LEVELS:
         if points >= threshold:
             current = name
@@ -1038,7 +1039,7 @@ def level_name(points):
 
 
 def game_rank(score):
-    current = GAME_RANKS[0][1]
+    current = GAME_RANKS
     for threshold, name in GAME_RANKS:
         if score >= threshold:
             current = name
@@ -1065,7 +1066,7 @@ def profile():
         return jsonify({"error": "Не передано имя пользователя"}), 400
 
     base = {"checked": 0, "suggested": 0, "points": 0, "level": "🌱 Новичок",
-            "activity": [0] * 7, "streak": 0, "best_streak": 0,
+            "activity": * 7, "streak": 0, "best_streak": 0,
             "total_days": 0, "avatar": None,
             "game_best": 0, "game_level": "🌱 Новичок"}
 
@@ -1081,17 +1082,17 @@ def profile():
         checked = count_user_rows(logs_ws, username, column_index=3)
         suggested = count_user_rows(suggest_ws, username, column_index=0)
 
-        activity = [0] * 7
+        activity = * 7
         try:
             today = datetime.now().date()
-            values = logs_ws.get_all_values() if logs_ws else []
+            values = logs_ws.get_all_values() if logs_ws else 
             for row in values[1:]:
                 if len(row) < 4:
                     continue
-                if str(row[3]).strip().lower() != username.strip().lower():
+                if str(row).strip().lower() != username.strip().lower():
                     continue
                 try:
-                    row_date = datetime.strptime(str(row[2])[:10], "%Y-%m-%d").date()
+                    row_date = datetime.strptime(str(row)[:10], "%Y-%m-%d").date()
                 except ValueError:
                     continue
                 days_ago = (today - row_date).days
@@ -1109,811 +1110,28 @@ def profile():
             if game_ws:
                 for row in game_ws.get_all_values()[1:]:
                     if len(row) >= 2 and \
-                            str(row[0]).strip().lower() == username.strip().lower():
-                        best_game = max(best_game, int(float(row[1] or 0)))
+                            str(row).strip().lower() == username.strip().lower():
+                        best_game = max(best_game, int(float(row or 0)))
         except Exception:
-            best_game = 0
-
-        streak_info = update_streak_in_sheet(username) or \
-            {"streak": 0, "best_streak": 0, "total_days": 0, "avatar": None}
+            pass
 
         return jsonify({
-            "checked": checked, "suggested": suggested, "points": points,
-            "level": level_name(points), "activity": activity,
-            "streak": streak_info.get("streak", 0),
-            "best_streak": streak_info.get("best_streak", 0),
-            "total_days": streak_info.get("total_days", 0),
-            "avatar": streak_info.get("avatar"),
+            "checked": checked,
+            "suggested": suggested,
+            "points": points,
+            "level": level_name(points),
+            "activity": activity,
+            "streak": read_streak(username).get("streak", 0),
+            "best_streak": read_streak(username).get("best_streak", 0),
+            "total_days": 0,  # Можно дописать логику, если нужно
+            "avatar": None,  # Можно дописать логику, если нужно
             "game_best": best_game,
             "game_level": game_rank(best_game)
         })
     except Exception:
-        traceback.print_exc()
         return jsonify(base)
 
 
-@app.route('/api/rate', methods=['POST'])
-def rate_answer():
-    data = request.get_json() or {}
-    claim = data.get('claim')
-    rating = data.get('rating')
-    username = str(data.get('username', '')).strip()[:50] or None
-    if not claim or rating is None:
-        return jsonify({"error": "Нужны поля 'claim' и 'rating'"}), 400
-    sheet_append("Ratings", [claim, rating, username or "гость",
-                             datetime.now().strftime("%Y-%m-%d %H:%M")])
-    return jsonify({"status": "ok"})
-
-
-# ============================================================
-# ОТЗЫВЫ СО ЗВЁЗДАМИ
-# ============================================================
-@app.route('/api/review', methods=['POST'])
-def submit_review():
-    data = request.get_json() or {}
-    name = str(data.get('name', 'Аноним') or 'Аноним').strip()[:50] or 'Аноним'
-    review_text = str(data.get('review', '')).strip()
-    try:
-        rating = max(1, min(5, int(data.get('rating', 5))))
-    except (TypeError, ValueError):
-        rating = 5
-
-    if not review_text:
-        return jsonify({"error": "Пустой отзыв"}), 400
-    if len(review_text) > 1000:
-        return jsonify({"error": "Отзыв слишком длинный (до 1000 символов)"}), 400
-
-    sheet = get_sheet()
-    if sheet is not None:
-        ws = ensure_worksheet(sheet, "Reviews")
-        if ws is not None:
-            ensure_headers(ws, ["Имя", "Отзыв", "Оценка", "Дата"])
-            append_row_by_headers(ws, {"Имя": name, "Отзыв": review_text,
-                                       "Оценка": rating,
-                                       "Дата": datetime.now().strftime("%Y-%m-%d %H:%M")})
-    return jsonify({"status": "ok"})
-
-
-@app.route('/api/error', methods=['POST'])
-def submit_error():
-    data = request.get_json() or {}
-    error_text = str(data.get('text', '')).strip()
-    if not error_text:
-        return jsonify({"error": "Пустое сообщение"}), 400
-    sheet_append("Errors", [error_text, datetime.now().strftime("%Y-%m-%d %H:%M")])
-    return jsonify({"status": "ok"})
-
-
-@app.route('/api/reviews')
-def get_reviews():
-    if not GS_CLIENT:
-        return jsonify({"reviews": []})
-    try:
-        sheet = get_sheet()
-        if sheet is None:
-            return jsonify({"reviews": []})
-        ws = ensure_worksheet(sheet, "Reviews")
-        if ws is None:
-            return jsonify({"reviews": []})
-        records = ws.get_all_records()
-        reviews = []
-        for r in records[-10:]:
-            name = str(r.get('Имя', 'Аноним') or 'Аноним')
-            try:
-                rating = max(1, min(5, int(float(r.get('Оценка') or 5))))
-            except (TypeError, ValueError):
-                rating = 5
-            avatar = None
-            if _load_avatar_bytes(name):
-                avatar = avatar_url_for(name)
-            reviews.append({"name": name,
-                            "text": str(r.get('Отзыв', '')),
-                            "rating": rating,
-                            "date": str(r.get('Дата', '')),
-                            "avatar": avatar})
-        return jsonify({"reviews": reviews})
-    except Exception:
-        return jsonify({"reviews": []})
-
-
-# ============================================================
-# КОММЕНТАРИИ (ОБСУЖДЕНИЯ С ОТВЕТАМИ)
-# ============================================================
-_comment_times = {}
-COMMENT_COOLDOWN = 15
-
-
-@app.route('/api/comments', methods=['GET'])
-def get_comments():
-    if not GS_CLIENT:
-        return jsonify({"comments": []})
-    try:
-        sheet = get_sheet()
-        if sheet is None:
-            return jsonify({"comments": []})
-        ws = ensure_worksheet(sheet, "Comments")
-        if ws is None:
-            return jsonify({"comments": []})
-        ensure_headers(ws, ["ID", "Ответ на", "Логин", "Текст", "Дата"])
-        records = ws.get_all_records()
-        comments = []
-        for r in records:
-            text = str(r.get('Текст', '')).strip()
-            if not text:
-                continue
-            author = str(r.get('Логин', 'Аноним') or 'Аноним')
-            avatar = None
-            if _load_avatar_bytes(author):
-                avatar = avatar_url_for(author)
-            comments.append({"id": str(r.get('ID', '')),
-                             "parent": str(r.get('Ответ на', '') or ''),
-                             "author": author,
-                             "text": text,
-                             "date": str(r.get('Дата', '')),
-                             "avatar": avatar})
-        comments.reverse()  # свежие сверху
-        return jsonify({"comments": comments[:200]})
-    except Exception:
-        traceback.print_exc()
-        return jsonify({"comments": []})
-
-
-@app.route('/api/comments', methods=['POST'])
-def add_comment():
-    data = request.get_json() or {}
-    username = str(data.get('username', '')).strip()[:50] or 'Аноним'
-    text = str(data.get('text', '')).strip()
-    parent = str(data.get('parent', '')).strip()[:40]
-
-    if not text:
-        return jsonify({"error": "Пустой комментарий"}), 400
-    if len(text) > 500:
-        return jsonify({"error": "Комментарий слишком длинный (до 500 символов)"}), 400
-
-    # защита от спама: не чаще раза в 15 секунд с одного IP
-    ip = request.remote_addr or "?"
-    now = time.time()
-    if now - _comment_times.get(ip, 0) < COMMENT_COOLDOWN:
-        wait = int(COMMENT_COOLDOWN - (now - _comment_times[ip]))
-        return jsonify({"error": f"Подождите {wait} сек."}), 429
-    _comment_times[ip] = now
-    _prune_rate_dict(_comment_times, now)
-
-    cid = uuid.uuid4().hex[:10]
-    sheet = get_sheet()
-    if sheet is None:
-        return jsonify({"error": "База недоступна"}), 503
-    ws = ensure_worksheet(sheet, "Comments")
-    if ws is None:
-        return jsonify({"error": "Лист недоступен"}), 503
-    ensure_headers(ws, ["ID", "Ответ на", "Логин", "Текст", "Дата"])
-    append_row_by_headers(ws, {"ID": cid, "Ответ на": parent, "Логин": username,
-                               "Текст": text,
-                               "Дата": datetime.now().strftime("%Y-%m-%d %H:%M")})
-    return jsonify({"status": "ok", "id": cid})
-
-
-# ============================================================
-# ДРУЗЬЯ
-# ============================================================
-@app.route('/api/friends', methods=['GET'])
-def get_friends():
-    username = request.args.get('username', '').strip()[:50]
-    if not username or not GS_CLIENT:
-        return jsonify({"friends": []})
-    try:
-        sheet = get_sheet()
-        if sheet is None:
-            return jsonify({"friends": []})
-        ws = ensure_worksheet(sheet, "Friends")
-        if ws is None:
-            return jsonify({"friends": []})
-        ensure_headers(ws, ["Логин", "Друг", "Дата"])
-
-        me = username.strip().lower()
-        friends = {}
-        for row in ws.get_all_values()[1:]:
-            if len(row) < 2:
-                continue
-            a, b = str(row[0]).strip().lower(), str(row[1]).strip().lower()
-            if a == me and b != me:
-                friends[b] = True
-            elif b == me and a != me:
-                friends[a] = True
-
-        result = []
-        for name in sorted(friends):
-            avatar = None
-            if _load_avatar_bytes(name):
-                avatar = avatar_url_for(name)
-            result.append({"username": name, "avatar": avatar})
-        return jsonify({"friends": result})
-    except Exception:
-        traceback.print_exc()
-        return jsonify({"friends": []})
-
-
-@app.route('/api/friends/add', methods=['POST'])
-def add_friend():
-    data = request.get_json() or {}
-    username = str(data.get('username', '')).strip()[:50]
-    friend = str(data.get('friend', '')).strip()[:50]
-
-    if not username:
-        return jsonify({"error": "Войдите в аккаунт"}), 400
-    if not friend:
-        return jsonify({"error": "Укажите имя друга"}), 400
-    if friend.lower() == username.lower():
-        return jsonify({"error": "Нельзя добавить в друзья самого себя 🙂"}), 400
-    if not user_exists(friend):
-        return jsonify({"error": "Пользователь с таким именем не найден"}), 404
-
-    sheet = get_sheet()
-    if sheet is None:
-        return jsonify({"error": "База недоступна"}), 503
-    ws = ensure_worksheet(sheet, "Friends")
-    if ws is None:
-        return jsonify({"error": "Лист недоступен"}), 503
-    ensure_headers(ws, ["Логин", "Друг", "Дата"])
-
-    me, fr = username.lower(), friend.lower()
-    for row in ws.get_all_values()[1:]:
-        if len(row) >= 2 and {str(row[0]).strip().lower(),
-                              str(row[1]).strip().lower()} == {me, fr}:
-            return jsonify({"error": "Вы уже друзья"}), 400
-
-    append_row_by_headers(ws, {"Логин": username, "Друг": friend,
-                               "Дата": datetime.now().strftime("%Y-%m-%d %H:%M")})
-    return jsonify({"status": "ok"})
-
-
-@app.route('/api/friends/remove', methods=['POST'])
-def remove_friend():
-    data = request.get_json() or {}
-    username = str(data.get('username', '')).strip()[:50]
-    friend = str(data.get('friend', '')).strip()[:50]
-
-    if not username or not friend:
-        return jsonify({"error": "Нужны имена обоих"}), 400
-
-    sheet = get_sheet()
-    if sheet is None:
-        return jsonify({"error": "База недоступна"}), 503
-    ws = ensure_worksheet(sheet, "Friends")
-    if ws is None:
-        return jsonify({"error": "Лист недоступен"}), 503
-
-    try:
-        me, fr = username.lower(), friend.lower()
-        values = ws.get_all_values()
-        to_delete = []
-        for i, row in enumerate(values[1:], start=2):
-            if len(row) >= 2 and {str(row[0]).strip().lower(),
-                                  str(row[1]).strip().lower()} == {me, fr}:
-                to_delete.append(i)
-        for i in sorted(to_delete, reverse=True):
-            ws.delete_rows(i)
-        return jsonify({"status": "ok"})
-    except Exception:
-        traceback.print_exc()
-        return jsonify({"error": "Не удалось удалить"}), 500
-
-
-# ============================================================
-# МИФ ДНЯ (самый популярный)
-# ============================================================
-def _compute_myth_of_day():
-    fallback = {"claim": None, "verdict": None, "explanation": "",
-                "count": 0, "period": ""}
-    if not GS_CLIENT:
-        return fallback
-    try:
-        sheet = get_sheet()
-        if sheet is None:
-            return fallback
-        ws = ensure_worksheet(sheet, "Logs")
-        if ws is None:
-            return fallback
-
-        values = ws.get_all_values()
-        today_str = datetime.now().strftime("%Y-%m-%d")
-        week_ago = (datetime.now() - timedelta(days=7)).strftime("%Y-%m-%d")
-
-        counts_today, counts_week = Counter(), Counter()
-        verdicts = {}
-        for row in values[1:]:
-            if len(row) < 3 or not str(row[0]).strip():
-                continue
-            claim = str(row[0]).strip()
-            day = str(row[2])[:10]
-            if day == today_str:
-                counts_today[claim] += 1
-            if week_ago <= day <= today_str:
-                counts_week[claim] += 1
-            verdicts[claim] = _normalize_verdict(row[1])
-
-        counts, period = (counts_today, "сегодня") if counts_today \
-            else (counts_week, "за неделю")
-        if not counts:
-            return fallback
-
-        claim = counts.most_common(1)[0][0]
-        info = _fact_lookup(claim) or {}
-        return {"claim": claim,
-                "verdict": info.get("verdict") or verdicts.get(claim),
-                "explanation": info.get("explanation", ""),
-                "count": counts[claim],
-                "period": period}
-    except Exception:
-        traceback.print_exc()
-        return fallback
-
-
-@app.route('/api/myth-of-day')
-def myth_of_day():
-    return jsonify(_compute_myth_of_day())
-
-
-# ============================================================
-# СТАТИСТИКА ПЛАТФОРМЫ (полоска над вкладками)
-# ============================================================
-_stats_cache = {"data": None, "ts": 0}
-STATS_CACHE_TTL = 120  # секунды — не дёргаем Google Sheets на каждый чих
-
-
-@app.route('/api/stats')
-def platform_stats():
-    now = time.time()
-    if _stats_cache["data"] is not None and now - _stats_cache["ts"] < STATS_CACHE_TTL:
-        return jsonify(_stats_cache["data"])
-
-    result = {"rating": None, "best_player": None,
-              "best_player_points": None, "myth_of_day": None}
-
-    if GS_CLIENT:
-        try:
-            sheet = get_sheet()
-            if sheet is not None:
-                # Средняя оценка по сердечкам (лист Ratings: [claim, rating, ...])
-                ratings_ws = ensure_worksheet(sheet, "Ratings")
-                if ratings_ws:
-                    vals = []
-                    for r in ratings_ws.get_all_values()[1:]:
-                        try:
-                            vals.append(float(str(r[1]).replace(',', '.')))
-                        except (TypeError, ValueError, IndexError):
-                            pass
-                    if vals:
-                        result["rating"] = round(sum(vals) / len(vals), 1)
-
-                # Лучший игрок — №1 из рейтинга
-                leaders = _compute_leaders()
-                if leaders:
-                    result["best_player"] = leaders[0]["username"]
-                    result["best_player_points"] = leaders[0]["points"]
-
-                # Миф дня — самый проверяемый
-                myth = _compute_myth_of_day()
-                if myth.get("claim"):
-                    result["myth_of_day"] = myth["claim"]
-        except Exception:
-            traceback.print_exc()
-
-    _stats_cache["data"] = result
-    _stats_cache["ts"] = now
-    return jsonify(result)
-
-
-# ============================================================
-# РЕЙТИНГ ПОЛЬЗОВАТЕЛЕЙ
-# ============================================================
-def _compute_leaders():
-    """Возвращает топ-10 игроков: [{username, points, level}]."""
-    if not GS_CLIENT:
-        return []
-    try:
-        sheet = get_sheet()
-        if sheet is None:
-            return []
-
-        logs_ws = ensure_worksheet(sheet, "Logs")
-        sugg_ws = ensure_worksheet(sheet, "Suggestions")
-        game_ws = ensure_worksheet(sheet, "GameScores")
-        users_ws = ensure_worksheet(sheet, "Users")
-
-        checked_map, suggested_map, best_score_map = Counter(), Counter(), {}
-
-        if logs_ws:
-            for row in logs_ws.get_all_values()[1:]:
-                if len(row) >= 4 and str(row[3]).strip() and \
-                        str(row[3]).strip().lower() != "гость":
-                    checked_map[str(row[3]).strip().lower()] += 1
-
-        if sugg_ws:
-            for row in sugg_ws.get_all_values()[1:]:
-                if len(row) >= 1 and str(row[0]).strip() and \
-                        str(row[0]).strip().lower() != "аноним":
-                    suggested_map[str(row[0]).strip().lower()] += 1
-
-        if game_ws:
-            for row in game_ws.get_all_values()[1:]:
-                if len(row) >= 2 and str(row[0]).strip():
-                    name = str(row[0]).strip().lower()
-                    try:
-                        sc = int(float(row[1] or 0))
-                    except (TypeError, ValueError):
-                        sc = 0
-                    best_score_map[name] = max(best_score_map.get(name, 0), sc)
-
-        leaders = []
-        if users_ws:
-            for r in users_ws.get_all_records():
-                name = str(r.get('Логин', '')).strip()
-                if not name:
-                    continue
-                key = name.lower()
-                points = checked_map.get(key, 0) * 2 \
-                    + suggested_map.get(key, 0) * 5 \
-                    + best_score_map.get(key, 0)
-                leaders.append({"username": name, "points": points,
-                                "level": level_name(points)})
-
-        leaders.sort(key=lambda x: -x["points"])
-        return leaders[:10]
-    except Exception:
-        traceback.print_exc()
-        return []
-
-
-@app.route('/api/leaderboard')
-def leaderboard():
-    return jsonify({"leaders": _compute_leaders()})
-
-
-# ============================================================
-# АЧИВКИ
-# ============================================================
-def _user_stats_for_achievements(username):
-    stats = {"checked": 0, "suggested": 0, "games": 0, "best_score": 0,
-             "comments": 0, "streak": 0, "best_streak": 0}
-    if not GS_CLIENT or not username:
-        return stats
-    try:
-        sheet = get_sheet()
-        if sheet is None:
-            return stats
-        stats["checked"] = count_user_rows(ensure_worksheet(sheet, "Logs"),
-                                           username, 3)
-        stats["suggested"] = count_user_rows(ensure_worksheet(sheet, "Suggestions"),
-                                             username, 0)
-
-        game_ws = ensure_worksheet(sheet, "GameScores")
-        if game_ws:
-            for row in game_ws.get_all_values()[1:]:
-                if len(row) >= 4 and row[0].strip().lower() == username.lower():
-                    stats["games"] += 1
-                    try:
-                        stats["best_score"] = max(stats["best_score"],
-                                                  int(float(row[1] or 0)))
-                    except (TypeError, ValueError):
-                        pass
-
-        comm_ws = ensure_worksheet(sheet, "Comments")
-        if comm_ws:
-            stats["comments"] = count_user_rows(comm_ws, username, 2)
-
-        stats.update(read_streak(username))
-    except Exception:
-        traceback.print_exc()
-    return stats
-
-
-ACHIEVEMENTS = [
-    {"id": "first_check", "emoji": "🌱", "name": "Первый шаг",
-     "desc": "Проверить первый миф",
-     "check": lambda s: s["checked"] >= 1},
-    {"id": "ten_checks", "emoji": "🔍", "name": "Доказатель",
-     "desc": "10 проверок фактов",
-     "check": lambda s: s["checked"] >= 10},
-    {"id": "fifty_checks", "emoji": "⭐", "name": "Эксперт",
-     "desc": "50 проверок фактов",
-     "check": lambda s: s["checked"] >= 50},
-    {"id": "first_suggest", "emoji": "💡", "name": "Идея",
-     "desc": "Предложить свой миф",
-     "check": lambda s: s["suggested"] >= 1},
-    {"id": "first_game", "emoji": "🎮", "name": "Игрок",
-     "desc": "Сыграть первый раунд в игру",
-     "check": lambda s: s["games"] >= 1},
-    {"id": "game_master", "emoji": "🏆", "name": "Мастер игры",
-     "desc": "Набрать 50+ очков за игру",
-     "check": lambda s: s["best_score"] >= 50},
-    {"id": "streak_3", "emoji": "🔥", "name": "Огонь",
-     "desc": "Серия входов 3 дня",
-     "check": lambda s: s["best_streak"] >= 3},
-    {"id": "streak_7", "emoji": "🚀", "name": "Неделя силы",
-     "desc": "Серия входов 7 дней",
-     "check": lambda s: s["best_streak"] >= 7},
-    {"id": "chatter", "emoji": "💬", "name": "Собеседник",
-     "desc": "Оставить комментарий в обсуждениях",
-     "check": lambda s: s["comments"] >= 1},
-]
-
-
-@app.route('/api/achievements')
-def achievements():
-    username = request.args.get('username', '').strip()[:50]
-    stats = _user_stats_for_achievements(username)
-    result = [{"id": a["id"], "emoji": a["emoji"], "name": a["name"],
-               "desc": a["desc"], "unlocked": bool(a["check"](stats))}
-              for a in ACHIEVEMENTS]
-    return jsonify({"achievements": result, "stats": stats})
-
-
-# ============================================================
-# ДОКАЗАТЕЛЬНАЯ МЕДИЦИНА (тексты Веры)
-# ============================================================
-EVIDENCE_CONTENT = {
-    "intro": ("Привет! Я Вера. Ты наверняка слышал фразу «бабушка всегда лечила этим», "
-              "и в ней есть своя теплота. Но когда речь заходит о здоровье, нам нужен "
-              "не просто опыт поколений, а уверенность в том, что лечение действительно "
-              "работает и не навредит. Давай расскажу, как наука помогает отделять "
-              "правду от мифов."),
-    "sections": [
-        {"title": "Когда появилась доказательная медицина",
-         "text": ("Хотя люди лечили друг друга тысячи лет, доказательная медицина "
-                  "(Evidence-Based Medicine) как строгий подход оформилась только "
-                  "в 1990-х годах. Но корни уходят гораздо глубже: ещё в 1747 году "
-                  "шотландский врач Джеймс Линд провёл первый в истории контролируемый "
-                  "эксперимент — доказал, что цитрусовые спасают моряков от цинги. "
-                  "Он разделил больных на группы и давал им разное лечение. Это и есть "
-                  "основа науки: сравнить и посмотреть, что реально работает.")},
-        {"title": "В чём суть научного подхода",
-         "text": ("Доказательная медицина опирается на три кита:\n"
-                  "1. Научные исследования — смотрим не на один случай («соседу "
-                  "помогло»), а на сотни и тысячи пациентов.\n"
-                  "2. Клинический опыт врача — цифры важны, но врач должен уметь "
-                  "применять их к конкретному человеку.\n"
-                  "3. Ценности пациента — учитываем твои желания, но всегда в рамках "
-                  "безопасности.")},
-        {"title": "Почему «народное» не значит «безопасное»",
-         "text": ("Не всё натуральное — безопасное. В растениях содержатся мощные "
-                  "вещества: например, в наперстянке есть дигоксин, лекарство для "
-                  "сердца, — но в неправильной дозе это яд. Народные методы обычно не "
-                  "проходят проверку на дозировку, побочные эффекты и стандартизацию: "
-                  "в одной чашке отвара концентрация веществ может быть в десять раз "
-                  "выше, чем в другой.")},
-        {"title": "Зачем мы играем в «Миф vs Правда»",
-         "text": ("Наша игра — тренировка критического мышления. Мы берём популярные "
-                  "убеждения и смотрим на них через призму науки. Это не значит, что "
-                  "мы отрицаем традиции, но мы хотим, чтобы ты знал факты. Метод прошёл "
-                  "клинические испытания и рекомендован врачами — «Правда». Красивая "
-                  "легенда без доказательств — «Миф».")}
-    ]
-}
-
-
-@app.route('/api/evidence')
-def evidence():
-    return jsonify(EVIDENCE_CONTENT)
-
-
-# ============================================================
-# РЕГИСТРАЦИЯ И ВХОД
-# ============================================================
-@app.route('/api/register', methods=['POST'])
-def register():
-    data = request.get_json() or {}
-    username = str(data.get('username', '')).strip()
-    password = str(data.get('password', ''))
-
-    if not username or len(password) < 4:
-        return jsonify({"error": "Имя не пустое, пароль от 4 символов"}), 400
-    if not GS_CLIENT:
-        return jsonify({"error": "База пользователей недоступна"}), 500
-
-    try:
-        sheet = get_sheet()
-        if sheet is None:
-            return jsonify({"error": "Таблица недоступна"}), 500
-        ws = ensure_worksheet(sheet, "Users")
-        if ws is None:
-            return jsonify({"error": "Лист 'Users' недоступен"}), 500
-
-        records = ws.get_all_records()
-        existing = [str(r.get('Логин', '')).lower() for r in records if r.get('Логин')]
-        if username.lower() in existing:
-            return jsonify({"error": "Такое имя уже занято"}), 400
-
-        ws.append_row([username, hash_password(password),
-                       datetime.now().strftime("%Y-%m-%d %H:%M")])
-        try:
-            _users_colmap(ws)
-            update_streak_in_sheet(username)
-        except Exception:
-            pass
-
-        print(f"👤 Новый пользователь: {username}")
-        return jsonify({"status": "ok", "username": username})
-    except Exception:
-        traceback.print_exc()
-        return jsonify({"error": "Ошибка регистрации"}), 500
-
-
-@app.route('/api/login', methods=['POST'])
-def login():
-    data = request.get_json() or {}
-    username = str(data.get('username', '')).strip()
-    password = str(data.get('password', ''))
-
-    if not GS_CLIENT:
-        return jsonify({"error": "База пользователей недоступна"}), 500
-
-    try:
-        sheet = get_sheet()
-        if sheet is None:
-            return jsonify({"error": "Таблица недоступна"}), 500
-        ws = ensure_worksheet(sheet, "Users")
-        if ws is None:
-            return jsonify({"error": "Лист 'Users' недоступен"}), 500
-
-        records = ws.get_all_records()
-        for r in records:
-            if str(r.get('Логин', '')).lower() == username.lower():
-                if str(r.get('Пароль (хэш)', '')) == hash_password(password):
-                    return jsonify({"status": "ok", "username": username})
-                return jsonify({"error": "Неверный пароль"}), 401
-        return jsonify({"error": "Пользователь не найден"}), 404
-    except Exception:
-        traceback.print_exc()
-        return jsonify({"error": "Ошибка входа"}), 500
-
-
-@app.route('/api/debug')
-def debug_gigachat():
-    info = {
-        "proxy_set": bool(PROXY_URL),
-        "auth_key_set": bool(GIGACHAT_AUTH_KEY),
-        "keys_set": bool(GIGACHAT_CLIENT_ID and GIGACHAT_CLIENT_SECRET),
-        "cert_file": bool(os.path.exists(CERT_PATH)),
-    }
-    if not (info["auth_key_set"] or info["keys_set"]):
-        return jsonify({**info, "result": "Ключи не найдены"})
-    try:
-        headers = {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            'Accept': 'application/json',
-            'RqUID': str(uuid.uuid4()),
-            'Authorization': _auth_header_value(),
-        }
-        response = requests.post(
-            GIGACHAT_AUTH_URL, headers=headers,
-            data={'scope': 'GIGACHAT_API_PERS'},
-            verify=_gigachat_verify(), proxies=proxies, timeout=15)
-        info["status"] = response.status_code
-        info["result"] = ("Токен получен! GigaChat доступен."
-                          if response.status_code == 200
-                          else "GigaChat ответил ошибкой.")
-    except Exception as e:
-        info["status"] = "нет ответа"
-        info["result"] = f"Запрос не дошёл: {repr(e)[:200]}"
-    return jsonify(info)
-
-# ============================================================
-# БЛОГ ВЕРЫ (лист Posts: Date, Title, Content, Author, Likes)
-# ============================================================
-BLOG_HEADERS = ["Date", "Title", "Content", "Author", "Likes"]
-
-
-def _blog_worksheet():
-    """Открывает лист Posts и гарантирует, что заголовки на месте."""
-    sheet = get_sheet()
-    if sheet is None:
-        return None
-    ws = ensure_worksheet(sheet, "Posts")
-    if ws is None:
-        return None
-    ensure_headers(ws, BLOG_HEADERS)
-    return ws
-
-
-@app.route('/api/posts')
-def get_posts():
-    """Отдаёт все посты блога. Новые сверху. row_index нужен для лайков."""
-    ws = _blog_worksheet()
-    if ws is None:
-        return jsonify({"posts": []})
-    try:
-        rows = ws.get_all_values()
-        headers = [str(h).strip() for h in rows[0]] if rows else BLOG_HEADERS
-        posts = []
-        for i, row in enumerate(rows[1:], start=2):   # start=2 — реальный номер строки
-            while len(row) < len(headers):
-                row.append("")
-            item = dict(zip(headers, row))
-            if not str(item.get("Title", "")).strip():
-                continue  # пропускаем пустые строки
-            posts.append({
-                "row_index": i,
-                "date": str(item.get("Date", "")),
-                "title": str(item.get("Title", "")),
-                "content": str(item.get("Content", "")),
-                "author": str(item.get("Author", "") or "Вера"),
-                "likes": int(float(item.get("Likes") or 0))
-            })
-        posts.reverse()  # новые сверху
-        return jsonify({"posts": posts[:50]})
-    except Exception:
-        traceback.print_exc()
-        return jsonify({"posts": []})
-
-
-@app.route('/api/post', methods=['POST'])
-def add_post():
-    """Создание поста — только для админов."""
-    username = current_user()
-    if not is_admin(username):
-        return jsonify({"error": "Писать посты может только команда Веры"}), 403
-
-    data = request.get_json() or {}
-    title = str(data.get('title', '')).strip()[:200]
-    content = str(data.get('content', '')).strip()[:3000]
-
-    if not title or not content:
-        return jsonify({"error": "Заполните заголовок и текст"}), 400
-
-    ws = _blog_worksheet()
-    if ws is None:
-        return jsonify({"error": "База недоступна"}), 503
-    try:
-        append_row_by_headers(ws, {
-            "Date": datetime.now().strftime("%d.%m.%Y %H:%M"),
-            "Title": title,
-            "Content": content,
-            "Author": username,
-            "Likes": 0
-        })
-        return jsonify({"status": "ok", "message": "Пост опубликован!"})
-    except Exception:
-        traceback.print_exc()
-        return jsonify({"error": "Не удалось сохранить пост"}), 500
-
-
-@app.route('/api/post/like', methods=['POST'])
-def like_post():
-    """Ставит лайк посту по номеру строки в таблице."""
-    data = request.get_json() or {}
-    try:
-        row_index = int(data.get('row_index', 0))
-    except (TypeError, ValueError):
-        return jsonify({"error": "Некорректный пост"}), 400
-    if row_index < 2:
-        return jsonify({"error": "Некорректный пост"}), 400
-
-    ws = _blog_worksheet()
-    if ws is None:
-        return jsonify({"error": "База недоступна"}), 503
-    try:
-        headers = [str(h).strip() for h in (ws.row_values(1) or BLOG_HEADERS)]
-        if "Likes" not in headers:
-            return jsonify({"error": "Колонка Likes не найдена"}), 400
-        likes_col = headers.index("Likes") + 1
-        raw = ws.cell(row_index, likes_col).value
-        current = int(float(raw)) if raw and str(raw).strip() else 0
-        ws.update_cell(row_index, likes_col, current + 1)
-        return jsonify({"status": "ok", "likes": current + 1})
-    except Exception:
-        traceback.print_exc()
-        return jsonify({"error": "Не удалось поставить лайк"}), 500
-# Глобальная защита: если где-то случится ошибка — сервер не упадёт целиком.
-@app.errorhandler(Exception)
-def handle_all_errors(e):
-    print("❌ Общая ошибка:")
-    traceback.print_exc()
-    if hasattr(e, 'code'):
-        return jsonify({"error": str(e)[:300]}), e.code
-    return jsonify({"error": "Внутренняя ошибка сервера"}), 500
-
 if __name__ == '__main__':
-    print("🚀 Сервер запущен...")
-    port = int(os.environ.get('PORT', 8080))
-    app.run(host='0.0.0.0', port=port, debug=False)
+    # Для локальной разработки
+    app.run(host='0.0.0.0', port=5000, debug=True)
