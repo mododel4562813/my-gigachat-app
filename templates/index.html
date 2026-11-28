@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Перепроверим — Не верь, а проверь</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=24">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=25">
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans:wght@400;700&display=swap" rel="stylesheet">
     <script>
         try {
@@ -14,233 +14,6 @@
             }
         } catch (e) { /* приватный режим — просто игнорируем */ }
     </script>
-
-    <style>
-        /* ============================================================
-           ИСПРАВЛЕНИЕ: стили для вкладки «Полезная информация»
-           (этих классов не было в style.css — из-за этого съезжала страница)
-           ============================================================ */
-
-        .useful-section { display: block; }
-
-        /* --- Вера с лупой + заголовок --- */
-        .vera-hero {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-            margin-bottom: 22px;
-        }
-        .vera-hero-img {
-            width: 120px;
-            max-width: 30vw;
-            border-radius: 20px;
-            flex-shrink: 0;
-        }
-        .vera-hero-text { flex: 1; min-width: 0; }
-        .useful-title {
-            font-size: 1.25rem;
-            font-weight: 800;
-            margin: 0 0 4px 0;
-            color: var(--text);
-        }
-        .useful-sub {
-            margin: 0;
-            color: var(--text-muted);
-            font-size: 0.92rem;
-        }
-
-        /* --- Аккордеон --- */
-        .accordion {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-        .acc-item {
-            background: var(--inner);
-            border: 1px solid var(--border);
-            border-radius: 14px;
-            overflow: hidden;
-        }
-        .acc-item summary {
-            padding: 14px 16px;
-            font-weight: 700;
-            cursor: pointer;
-            list-style: none;           /* убираем дефолтный маркер */
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            color: var(--text);
-            transition: background 0.2s;
-        }
-        .acc-item summary::-webkit-details-marker { display: none; } /* Safari */
-        .acc-item summary::before {
-            content: '▶';
-            font-size: 0.7rem;
-            color: var(--primary);
-            transition: transform 0.2s;
-            flex-shrink: 0;
-        }
-        .acc-item[open] summary::before { transform: rotate(90deg); }
-        .acc-item summary:hover { background: var(--primary-soft); }
-
-        .acc-body {
-            padding: 4px 16px 16px 36px;
-            color: var(--text);
-            font-size: 0.95rem;
-            line-height: 1.55;
-            word-break: break-word;
-            overflow-wrap: break-word;
-        }
-        .acc-body p { margin: 0 0 10px 0; }
-                .acc-body p:last-child { margin-bottom: 0; }
-
-        /* --- Список внутри аккордеона --- */
-        .useful-list {
-            list-style: none;
-            padding: 0;
-            margin: 0;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-        .useful-list li {
-            display: flex;
-            align-items: flex-start;
-            gap: 10px;
-        }
-        .useful-list li::before {
-            content: '';
-            width: 7px;
-            height: 7px;
-            min-width: 7px;
-            background: var(--primary);
-            border-radius: 50%;
-            margin-top: 8px;
-            flex-shrink: 0;
-        }
-        .useful-list strong { font-weight: 700; }
-
-        /* --- Мобильная версия --- */
-        @media (max-width: 480px) {
-            .vera-hero { flex-direction: column; text-align: center; }
-            .vera-hero-img { width: 100px; margin: 0 auto; }
-            .acc-body { padding-left: 16px; }
-        }
-
-        /* --- Заголовок игры --- */
-        .game-title-main {
-            font-size: 1.3rem;
-            font-weight: 800;
-            text-align: center;
-            margin-bottom: 6px;
-        }
-
-        /* ============================================================
-           ПЕРЕКЛЮЧАТЕЛЬ РЕЖИМА ИГРЫ (Начальный / Специалист)
-           ============================================================ */
-        .mode-switcher {
-            display: flex;
-            gap: 8px;
-            justify-content: center;
-            margin: 10px 0 16px;
-            flex-wrap: wrap;
-        }
-        .mode-btn {
-            border: 1.5px solid var(--border);
-            background: var(--inner);
-            color: var(--text);
-            padding: 9px 18px;
-            border-radius: 999px;
-            font-weight: 700;
-            font-size: 0.9rem;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-        .mode-btn.active {
-            background: var(--primary);
-            border-color: var(--primary);
-            color: #fff;
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
-        }
-
-        /* ============================================================
-           БЛОГ ВЕРЫ
-           ============================================================ */
-        .blog-post {
-            background: var(--inner);
-            border: 1px solid var(--border);
-            border-radius: 16px;
-            padding: 16px;
-            margin-bottom: 14px;
-        }
-        .blog-post-title {
-            font-size: 1.1rem;
-            font-weight: 800;
-            margin: 0 0 4px 0;
-            color: var(--text);
-        }
-        .blog-post-meta {
-            font-size: 0.8rem;
-            color: var(--text-muted);
-            margin-bottom: 10px;
-        }
-        .blog-post-content {
-            font-size: 0.95rem;
-            line-height: 1.55;
-            white-space: pre-line;
-            word-break: break-word;
-            overflow-wrap: break-word;
-            color: var(--text);
-        }
-        .blog-post-footer {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            margin-top: 12px;
-        }
-        .blog-like-btn {
-            background: transparent;
-            border: 1.5px solid var(--border);
-            border-radius: 999px;
-            padding: 6px 14px;
-            cursor: pointer;
-            font-size: 0.9rem;
-            color: var(--text);
-            transition: all 0.2s;
-        }
-        .blog-like-btn.liked {
-            border-color: var(--primary);
-            color: var(--primary);
-            background: var(--primary-soft);
-        }
-        .blog-admin-form { margin-bottom: 20px; }
-        .blog-admin-form input,
-        .blog-admin-form textarea {
-            width: 100%;
-            margin-bottom: 10px;
-        }
-
-        /* ============================================================
-           ПОДВАЛ С ССЫЛКОЙ НА ВК
-           ============================================================ */
-        .site-footer {
-            text-align: center;
-            padding: 18px 16px;
-            font-size: 0.85rem;
-            color: var(--text-muted);
-            border-top: 1px solid var(--border);
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            align-items: center;
-        }
-        .vk-link {
-            color: var(--primary);
-            font-weight: 700;
-            text-decoration: none;
-        }
-        .vk-link:hover { text-decoration: underline; }
-    </style>
 </head>
 <body>
     <div class="background-blobs">
@@ -343,9 +116,9 @@
                 </button>
 
                 <div id="result" class="result hidden">
-                    <div class="verdict-badge" id="verdictBadge"></div>
-                    <h3 class="claim-text" id="claimText"></h3>
-                    <div class="explanation-box">
+                    <div class="verdict-badge" id="verdictBadge" hidden></div>
+                    <h3 class="claim-text" id="claimText" hidden></h3>
+                    <div class="explanation-box" id="explanationBox" hidden>
                         <p id="explanationText"></p>
                     </div>
 
@@ -361,7 +134,7 @@
                         <p class="rating-message" id="ratingMessage"></p>
                     </div>
 
-                    <button class="btn-ghost" id="challengeOpen" hidden>⚔️ Оспорить ответ</button>
+                    <button class="btn-ghost" id="challengeOpen" hidden>⚔️ Оспорить факт</button>
 
                     <div class="challenge" id="challengeBlock" hidden>
                         <h3>Не согласны с Верой? Оспорьте её!</h3>
@@ -625,6 +398,6 @@
         </footer>
     </div>
 
-    <script src="{{ url_for('static', filename='script.js') }}?v=9"></script>
+    <script src="{{ url_for('static', filename='script.js') }}?v=10"></script>
 </body>
 </html>
