@@ -39,7 +39,7 @@
             <select id="langSelect" aria-label="Сменить язык">
                 <option value="ru">Русский</option>
                 <option value="en">English</option>
-                <option value="be">Беларуский</option>
+                <option value="be">Белорусский</option>
                 <option value="zh">中文</option>
             </select>
         </div>
@@ -134,7 +134,7 @@
                         <p class="rating-message" id="ratingMessage"></p>
                     </div>
 
-                   <button class="btn-ghost" id="challengeOpen" hidden>⚔️ Оспорить ответ</button>
+                    <button class="btn-ghost" id="challengeOpen" hidden>⚔️ Оспорить ответ</button>
 
                     <div class="challenge" id="challengeBlock" hidden>
                         <h3>Не согласны с Верой? Оспорьте её!</h3>
@@ -282,8 +282,8 @@
                 <div class="comments-section" style="border-top:none; padding-top:0; margin-top:0;">
                     <h3>💬 Комментарии</h3>
                     <p class="comments-subtitle">Что думают другие?</p>
-                    <input type="text" id="commentName" placeholder="Твоё имя">
-                    <textarea id="commentText" placeholder="Твой комментарий..."></textarea>
+                    <input type="text" id="commentName" placeholder="Твоё имя" maxlength="50">
+                    <textarea id="commentText" placeholder="Твой комментарий..." maxlength="500"></textarea>
                     <button class="btn-secondary" onclick="sendComment()">Отправить</button>
                     <div id="commentsList" style="margin-top:20px;"></div>
                 </div>
@@ -294,7 +294,7 @@
                 <div class="review-section" style="border-top:none; padding-top:0; margin-top:0;">
                     <h3>🛠 Сообщить об ошибке</h3>
                     <p class="review-subtitle">Нашли опечатку или неточность? Напишите нам!</p>
-                    <textarea id="errorText" placeholder="Опишите ошибку: где увидели и что не так..."></textarea>
+                    <textarea id="errorText" placeholder="Опишите ошибку: где увидели и что не так..." maxlength="1000"></textarea>
                     <button class="btn-secondary" onclick="sendError()">Отправить</button>
                 </div>
             </div>
@@ -313,8 +313,8 @@
                         <button id="tabRegister" onclick="switchAuthMode('register')">Регистрация</button>
                     </div>
                     <div class="auth-fields">
-                        <input type="text" id="authUsername" placeholder="Имя пользователя">
-                        <input type="password" id="authPassword" placeholder="Пароль (от 4 символов)">
+                        <input type="text" id="authUsername" placeholder="Имя пользователя" autocomplete="username" maxlength="50">
+                        <input type="password" id="authPassword" placeholder="Пароль (от 4 символов)" autocomplete="current-password">
                     </div>
                     <div class="auth-btn-wrapper">
                         <button id="authBtn" onclick="doAuth()">Войти</button>
