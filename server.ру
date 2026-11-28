@@ -30,19 +30,15 @@ load_dotenv(os.path.join(BASE_DIR, '.env'))
 CERT_PATH = os.path.join(BASE_DIR, 'russia_trusted_root.pem')
 
 app = Flask(__name__)
-# Секретный ключ — нужен, чтобы сервер запоминал, кто админ
 app.secret_key = os.getenv("SECRET_KEY", "pomenyay-eto-na-sluchainuyu-stroku-2026")
 
 # Список логинов, которым разрешено писать посты в Блог Веры
-ADMIN_USERS = {"admin"}  # сюда впиши свои админ-логины, например {"admin", "vera"}
+ADMIN_USERS = {"admin"} 
 
 def current_user():
-    """Возвращает имя пользователя из сессии (или None для гостя)."""
     return (request.cookies.get('pp_user') or '').strip()[:50] or None
 
-
 def is_admin(username):
-    """Проверяет, входит ли пользователь в список админов."""
     return bool(username) and username.lower() in {a.lower() for a in ADMIN_USERS}
 
 GIGACHAT_CLIENT_ID = os.getenv("GIGACHAT_CLIENT_ID", "").strip().strip('"').strip("'")
@@ -72,7 +68,7 @@ DANGER_WORDS = ("скорую", "скорая", "срочно", "немедле�
                 "угрожает жизни", "критическ", "экстренн")
 
 # ============================================================
-# GOOGLE SHEETS (подключение с защитой от падения)
+# GOOGLE SHEETS
 # ============================================================
 try:
     import gspread
@@ -115,13 +111,11 @@ if SHEETS_OK and GOOGLE_SPREADSHEET_ID:
 else:
     print("ℹ️ Таблицы отключены")
 
-
 def get_sheet():
     try:
         return GS_CLIENT.open_by_key(GOOGLE_SPREADSHEET_ID) if GS_CLIENT else None
     except Exception:
         return None
-
 
 def ensure_worksheet(sheet, title):
     try:
@@ -132,9 +126,7 @@ def ensure_worksheet(sheet, title):
         except Exception:
             return None
 
-
 def sheet_append(sheet_title, row):
-    """Безопасно дописывает строку в лист. Никогда не падает."""
     try:
         sheet = get_sheet()
         if sheet is None:
@@ -146,9 +138,7 @@ def sheet_append(sheet_title, row):
     except Exception:
         pass
 
-
 def ensure_headers(ws, headers):
-    """Гарантирует, что в листе есть строка заголовков и нужные колонки."""
     try:
         first = ws.row_values(1)
         if not first or not any(str(c).strip() for c in first):
@@ -162,9 +152,7 @@ def ensure_headers(ws, headers):
     except Exception:
         pass
 
-
 def append_row_by_headers(ws, data_map):
-    """Пишет строку по заголовкам — колонки не перепутаются."""
     try:
         header = [str(c).strip() for c in ws.row_values(1)]
         row = [data_map.get(h, "") for h in header]
@@ -172,27 +160,22 @@ def append_row_by_headers(ws, data_map):
     except Exception:
         pass
 
-
 def _prune_rate_dict(rate_dict, now, limit=500):
-    """Чистит словарь лимитов «на месте» — без переприсваивания."""
     if len(rate_dict) > limit:
         cutoff = now - 3600
         for key in [k for k, v in rate_dict.items() if v <= cutoff]:
             rate_dict.pop(key, None)
 
-
 # ============================================================
-# КЭШ ОТВЕТОВ (экономия токенов)
+# КЭШ ОТВЕТОВ
 # ============================================================
 _answer_cache = {}
 CACHE_MAX_SIZE = 500
-
 
 def normalize_text(text):
     text = str(text).lower().strip()
     text = re.sub(r"[^\w\s]", " ", text)
     return re.sub(r"\s+", " ", text).strip()
-
 
 def cache_get(key):
     record = _answer_cache.get(key)
@@ -203,19 +186,29 @@ def cache_get(key):
         return None
     return record
 
-
 def cache_put(key, verdict, explanation):
     if len(_answer_cache) >= CACHE_MAX_SIZE:
         oldest = min(_answer_cache, key=lambda k: _answer_cache[k]["ts"])
         _answer_cache.pop(oldest, None)
     _answer_cache[key] = {"verdict": verdict, "explanation": explanation, "ts": time.time()}
 
+# ============================================================
+# КАЧЕСТВО ОТВЕТОВ
+# ============================================================
+def _stem(word):
+    for suf in ("ами", "ями", "ого", "его", "ому", "ему", "ыми", "ими",
+                "ой", "ый", "ий", "ая", "яя", "ую", "юю", "ом", "ем",
+                "ах", "ях", "ей", "ов", "ев", "у", "ю", "а", "я", "ы",
+                "и", "е", "ь"):
+        if word.endswith(suf) and len(word) - len(suf) >= 4:
+            return word[:-len(suf)]
+    return word
 
-# ============================================================
-# КАЧЕСТВО ОТВЕТОВ (защита от нерелевантных фактов)
-# ============================================================
+STOPWORDS = {"это", "правда", "или", "миф", "на", "самом", "деле",
+             "вредно", "полезно", "есть", "что", "если", "так", "как",
+             "про", "для", "можно", "нужно", "надо", "все", "очень"}
+
 def _relevant(explanation, user_text):
-    """Грубая проверка: объяснение хоть как-то пересекается с запросом."""
     try:
         q = set(_stem(w) for w in normalize_text(user_text).split() if len(w) > 3)
         e = set(_stem(w) for w in normalize_text(explanation).split() if len(w) > 3)
@@ -223,10 +216,7 @@ def _relevant(explanation, user_text):
     except Exception:
         return True
 
-
 def _usable(result, user_text):
-    """Гейт качества: объяснение должно быть достаточно длинным
-    и хоть как-то относиться к запросу."""
     if not result:
         return False
     expl = str(result.get("explanation", "")).strip()
@@ -234,23 +224,19 @@ def _usable(result, user_text):
         return False
     return _relevant(expl, user_text)
 
-
 # ============================================================
 # GIGACHAT
 # ============================================================
 _token_cache = {"token": None, "time": 0}
 
-
 def _gigachat_verify():
     return CERT_PATH if os.path.exists(CERT_PATH) else False
-
 
 def _auth_header_value():
     if GIGACHAT_AUTH_KEY:
         return 'Basic ' + GIGACHAT_AUTH_KEY
     auth_string = f"{GIGACHAT_CLIENT_ID}:{GIGACHAT_CLIENT_SECRET}"
     return 'Basic ' + base64.b64encode(auth_string.encode('utf-8')).decode('utf-8')
-
 
 def get_gigachat_token():
     if _token_cache["token"] and time.time() - _token_cache["time"] < 1500:
@@ -281,7 +267,6 @@ def get_gigachat_token():
         print(f"❌ Ошибка авторизации GigaChat: {e!r}")
         return None
 
-
 def _extract_json(text):
     text = text.strip()
     if text.startswith("```"):
@@ -295,14 +280,11 @@ def _extract_json(text):
         return text[start:end + 1]
     return text
 
-
 def _strip_markdown(text):
-    """Убирает markdown-звёздочки и решётки из ответа модели."""
     text = str(text)
     text = text.replace("**", "").replace("__", "")
     text = re.sub(r"(?m)^#+\s*", "", text)
     return text.strip()
-
 
 def _normalize_verdict(raw):
     v = str(raw).upper().strip()
@@ -316,7 +298,6 @@ def _normalize_verdict(raw):
         return "СПОРНО"
     return "НЕЗНАЮ"
 
-
 def _add_ambulance_if_needed(explanation, verdict):
     explanation = str(explanation)
     expl_low = explanation.lower()
@@ -324,7 +305,6 @@ def _add_ambulance_if_needed(explanation, verdict):
             and "103" not in expl_low:
         explanation = explanation.rstrip(".") + ". " + AMBULANCE_NOTE
     return explanation
-
 
 CHECK_PROMPT = """Ты — строгий медицинский фактчекер. Проверь утверждение пользователя и дай вердикт.
 
@@ -343,7 +323,6 @@ CHECK_PROMPT = """Ты — строгий медицинский фактчек�
   "verdict": "МИФ" | "ПРАВДА" | "СПОРНО" | "НЕЗНАЮ",
   "explanation": "Лаконичное научное объяснение (максимум 3-4 предложения). Если нужна консультация врача — напиши: 'Я не компетентна в этом вопросе, пожалуйста, обратитесь к специалисту.'"
 }}"""
-
 
 def ask_gigachat(user_text):
     token = get_gigachat_token()
@@ -379,7 +358,6 @@ def ask_gigachat(user_text):
         print(f"❌ Ошибка запроса к GigaChat: {e!r}")
         return None
 
-
 CHALLENGE_PROMPT = """Ты — Вера, фактчекер проекта «Перепроверим».
 Утверждение: {claim}
 Твой прежний вердикт: {verdict}
@@ -396,7 +374,6 @@ CHALLENGE_PROMPT = """Ты — Вера, фактчекер проекта «П�
   "verdict": "МИФ" | "ПРАВДА" | "СПОРНО",
   "explanation": "краткое объяснение"
 }}"""
-
 
 def ask_gigachat_challenge(claim, verdict, reason):
     token = get_gigachat_token()
@@ -434,28 +411,12 @@ def ask_gigachat_challenge(claim, verdict, reason):
         print(f"❌ Ошибка запроса «Оспорить»: {e!r}")
         return None
 
-
 _challenge_times = {}
 CHALLENGE_COOLDOWN = 60
 
 # ============================================================
 # ПОИСК В ТАБЛИЦЕ
 # ============================================================
-def _stem(word):
-    for suf in ("ами", "ями", "ого", "его", "ому", "ему", "ыми", "ими",
-                "ой", "ый", "ий", "ая", "яя", "ую", "юю", "ом", "ем",
-                "ах", "ях", "ей", "ов", "ев", "у", "ю", "а", "я", "ы",
-                "и", "е", "ь"):
-        if word.endswith(suf) and len(word) - len(suf) >= 4:
-            return word[:-len(suf)]
-    return word
-
-
-STOPWORDS = {"это", "правда", "или", "миф", "на", "самом", "деле",
-             "вредно", "полезно", "есть", "что", "если", "так", "как",
-             "про", "для", "можно", "нужно", "надо", "все", "очень"}
-
-
 def search_sheets(user_text):
     if not GS_CLIENT:
         return None
@@ -504,9 +465,7 @@ def search_sheets(user_text):
         traceback.print_exc()
     return None
 
-
 def _fact_lookup(claim):
-    """Ищет факт в таблице по почти точному совпадению (для мифа дня)."""
     sheet = get_sheet()
     if sheet is None:
         return None
@@ -523,17 +482,14 @@ def _fact_lookup(claim):
         pass
     return None
 
-
 def add_fact_to_sheet(user_text, verdict, explanation):
     sheet_append("Facts", [user_text, verdict, explanation,
                            datetime.now().strftime("%Y-%m-%d %H:%M"), "ai"])
-
 
 def log_to_sheet(user_text, verdict, username=None):
     sheet_append("Logs", [user_text, verdict,
                           datetime.now().strftime("%Y-%m-%d %H:%M"),
                           username or "гость"])
-
 
 # ============================================================
 # ПОЛЬЗОВАТЕЛИ
@@ -541,10 +497,8 @@ def log_to_sheet(user_text, verdict, username=None):
 def hash_password(password):
     return hashlib.sha256(password.encode('utf-8')).hexdigest()
 
-
 USER_EXTRA_HEADERS = ["Последний визит", "Серия", "Лучшая серия",
                       "Всего дней", "Аватар (base64)"]
-
 
 def _users_colmap(ws):
     try:
@@ -563,7 +517,6 @@ def _users_colmap(ws):
     except Exception:
         return None
 
-
 def _find_user(ws, colmap, username):
     try:
         values = ws.get_all_values()
@@ -575,7 +528,6 @@ def _find_user(ws, colmap, username):
     except Exception:
         return None, None
 
-
 def _cell_int(row, col_idx, default=0):
     try:
         raw = str(row[col_idx - 1]).strip()
@@ -583,17 +535,14 @@ def _cell_int(row, col_idx, default=0):
     except (ValueError, IndexError):
         return default
 
-
 def _cell_str(row, col_idx):
     try:
         return str(row[col_idx - 1]).strip()
     except IndexError:
         return ""
 
-
 def avatar_url_for(username):
     return f"/api/avatar/{username}"
-
 
 def update_streak_in_sheet(username):
     if not GS_CLIENT or not username:
@@ -641,9 +590,7 @@ def update_streak_in_sheet(username):
         traceback.print_exc()
         return None
 
-
 def read_streak(username):
-    """Читает серию БЕЗ изменений — для ачивок и рейтинга."""
     empty = {"streak": 0, "best_streak": 0}
     if not GS_CLIENT or not username:
         return empty
@@ -665,7 +612,6 @@ def read_streak(username):
     except Exception:
         return empty
 
-
 def user_exists(username):
     if not GS_CLIENT or not username:
         return False
@@ -681,7 +627,6 @@ def user_exists(username):
     except Exception:
         return False
 
-
 # ============================================================
 # АВАТАРЫ
 # ============================================================
@@ -696,7 +641,6 @@ AVATAR_SIDE = 256
 AVATAR_JPEG_QUALITY = 80
 _avatar_cache = {}
 
-
 def _shrink_image(raw_bytes):
     if not PIL_OK:
         return None
@@ -708,7 +652,6 @@ def _shrink_image(raw_bytes):
         return buf.getvalue(), "image/jpeg"
     except Exception:
         return None
-
 
 def _save_avatar_b64(username, data_bytes, mime):
     try:
@@ -734,7 +677,6 @@ def _save_avatar_b64(username, data_bytes, mime):
     except Exception:
         traceback.print_exc()
         return False
-
 
 def _load_avatar_bytes(username):
     key = (username or "").strip().lower()
@@ -765,14 +707,12 @@ def _load_avatar_bytes(username):
     except Exception:
         return None
 
-
 # ============================================================
 # МАРШРУТЫ — ОСНОВА
 # ============================================================
 @app.route('/')
 def index():
     return render_template('index.html')
-
 
 @app.route('/api/check', methods=['POST'])
 def check_claim():
@@ -786,7 +726,6 @@ def check_claim():
     text_lower = user_text.lower()
     norm_key = normalize_text(text_lower)
 
-    # 1. Локальная база -> 2. Кэш -> 3. Google Sheets -> 4. GigaChat
     result = None
     try:
         result = find_fact(norm_key)
@@ -834,7 +773,6 @@ def check_claim():
     print(f"[LOG] '{text_lower}' -> {result['verdict']} ({result.get('source')})")
     return jsonify(result)
 
-
 @app.route('/api/visit', methods=['POST'])
 def api_visit():
     data = request.get_json() or {}
@@ -845,7 +783,6 @@ def api_visit():
     if info is None:
         return jsonify({"error": "Пользователь не найден"}), 404
     return jsonify({"status": "ok", **info})
-
 
 @app.route('/api/avatar', methods=['POST'])
 def upload_avatar():
@@ -877,7 +814,6 @@ def upload_avatar():
     return jsonify({"status": "ok",
                     "avatar": f"{avatar_url_for(username)}?v={version}"})
 
-
 @app.route('/api/avatar/<username>')
 def get_avatar(username):
     record = _load_avatar_bytes(username)
@@ -888,7 +824,6 @@ def get_avatar(username):
     resp.headers["Cache-Control"] = "public, max-age=86400"
     resp.headers["ETag"] = version
     return resp
-
 
 @app.route('/api/challenge', methods=['POST'])
 def challenge():
@@ -919,219 +854,47 @@ def challenge():
         return jsonify({"error": "Не удалось перепроверить ответ. Попробуйте позже"}), 503
     return jsonify({"verdict": answer["verdict"], "answer": answer["answer"]})
 
-
 @app.route('/api/suggest', methods=['POST'])
 def suggest():
     data = request.get_json() or {}
     name = str(data.get('name', '') or 'Аноним').strip()[:50] or 'Аноним'
-    myth = str(data.get('myth', '')).strip()[:300]
-
+    myth = str(data.get('myth', '')).strip()
+    
     if not myth:
-        return jsonify({"error": "Опишите миф"}), 400
-    if len(myth) < 10:
-        return jsonify({"error": "Опишите миф чуть подробнее (от 10 символов)"}), 400
+        return jsonify({"error": "Нельзя предложить пустой миф"}), 400
+        
+    sheet_append("Suggestions", [myth, name, datetime.now().strftime("%Y-%m-%d %H:%M"), "на проверке"])
+    return jsonify({"status": "ok", "message": "Миф отправлен на проверку!"})
 
-    sheet_append("Suggestions", [name, myth, "новое", "",
-                                 datetime.now().strftime("%Y-%m-%d %H:%M")])
-    return jsonify({"status": "ok",
-                    "message": "Спасибо! Миф ушёл на проверку 💜"})
-
-
-# ============================================================
-# ВОПРОСЫ ИГРЫ (с кэшем пула и фильтром сложности)
-# ============================================================
-_q_cache = {"data": None, "ts": 0}
-Q_CACHE_TTL = 300  # 5 минут — не читаем таблицу на каждый вопрос
-
-
-@app.route('/api/game/questions')
-def game_questions():
-    now = time.time()
-    if _q_cache["data"] is None or now - _q_cache["ts"] > Q_CACHE_TTL:
-        _q_cache["data"] = None
-        if GS_CLIENT:
-            try:
-                sheet = get_sheet()
-                if sheet is not None:
-                    ws = ensure_worksheet(sheet, "Facts")
-                    if ws is not None:
-                        items = 
-                        for row in ws.get_all_records():
-                            if str(row.get('Источник', '')).strip().lower() == "ai":
-                                continue
-                            claim = str(row.get('Утверждение', '')).strip()
-                            verdict = _normalize_verdict(row.get('Вердикт', ''))
-                            if not claim or verdict not in ("МИФ", "ПРАВДА"):
-                                continue
-                            try:
-                                difficulty = int(row.get('Сложность') or 1)
-                            except (TypeError, ValueError):
-                                difficulty = 1
-                            items.append({
-                                "statement": claim,
-                                "truth": verdict == "ПРАВДА",
-                                "explain": str(row.get('Объяснение', ''))[:300],
-                                "difficulty": max(1, min(3, difficulty))
-                            })
-                        if items:
-                            _q_cache["data"] = items
-                            _q_cache["ts"] = now
-            except Exception:
-                traceback.print_exc()
-
-    if _q_cache["data"] is None:
-        return jsonify({"questions": })
-
-    try:
-        max_diff = max(1, min(3, int(request.args.get('max_difficulty', 3))))
-    except (TypeError, ValueError):
-        max_diff = 3
-
-    items = [q for q in _q_cache["data"] if q["difficulty"] <= max_diff]
-    random.shuffle(items)
-    return jsonify({"questions": items[:60]})
-
-
-# ============================================================
-# РЕЗУЛЬТАТЫ ИГРЫ (для ачивок и рейтинга)
-# ============================================================
-@app.route('/api/game/result', methods=['POST'])
-def game_result():
-    data = request.get_json() or {}
-    username = str(data.get('username', '')).strip()[:50]
-    try:
-        score = max(0, int(data.get('score', 0) or 0))
-        total = max(0, int(data.get('total', 0) or 0))
-    except (TypeError, ValueError):
-        return jsonify({"error": "Некорректный счёт"}), 400
-
-    if not username:
-        return jsonify({"error": "Результат сохраняется только у зарегистрированных"}), 400
-
+@app.route('/api/myths/day')
+def myth_of_the_day():
     sheet = get_sheet()
-    if sheet is None:
-        return jsonify({"error": "База недоступна"}), 503
-    ws = ensure_worksheet(sheet, "GameScores")
-    if ws is None:
-        return jsonify({"error": "Лист недоступен"}), 503
-    ensure_headers(ws, ["Логин", "Счёт", "Всего", "Дата"])
-    append_row_by_headers(ws, {"Логин": username, "Счёт": score, "Всего": total,
-                               "Дата": datetime.now().strftime("%Y-%m-%d %H:%M")})
-    return jsonify({"status": "ok"})
-
-
-# ============================================================
-# УРОВНИ И ИГРОВЫЕ РАНГИ (строгие)
-# ============================================================
-LEVELS = [(0, "🌱 Новичок"), (100, "🔍 Доказатель"),
-          (300, "🛡 Страж правды"), (700, "👑 Хранитель истины")]
-
-GAME_RANKS = [(0, "🌱 Новичок"), (50, "🧪 Знаток"), (120, "🔬 Исследователь"),
-              (250, "🧠 Профессор"), (500, "🏆 Легенда")]
-
-
-def level_name(points):
-    current = LEVELS
-    for threshold, name in LEVELS:
-        if points >= threshold:
-            current = name
-    return current
-
-
-def game_rank(score):
-    current = GAME_RANKS
-    for threshold, name in GAME_RANKS:
-        if score >= threshold:
-            current = name
-    return current
-
-
-def count_user_rows(ws, username, column_index=0):
-    if ws is None or not username:
-        return 0
+    if not sheet:
+        return jsonify({"error": "Таблицы недоступны"}), 503
     try:
-        values = ws.get_all_values()
-        return sum(1 for row in values[1:]
-                   if len(row) > column_index
-                   and str(row[column_index]).strip().lower()
-                   == username.strip().lower())
-    except Exception:
-        return 0
-
-
-@app.route('/api/profile')
-def profile():
-    username = request.args.get('username', '').strip()
-    if not username:
-        return jsonify({"error": "Не передано имя пользователя"}), 400
-
-    base = {"checked": 0, "suggested": 0, "points": 0, "level": "🌱 Новичок",
-            "activity": * 7, "streak": 0, "best_streak": 0,
-            "total_days": 0, "avatar": None,
-            "game_best": 0, "game_level": "🌱 Новичок"}
-
-    if not GS_CLIENT:
-        return jsonify(base)
-    try:
-        sheet = get_sheet()
-        if sheet is None:
-            return jsonify(base)
-        logs_ws = ensure_worksheet(sheet, "Logs")
-        suggest_ws = ensure_worksheet(sheet, "Suggestions")
-
-        checked = count_user_rows(logs_ws, username, column_index=3)
-        suggested = count_user_rows(suggest_ws, username, column_index=0)
-
-        activity = * 7
-        try:
-            today = datetime.now().date()
-            values = logs_ws.get_all_values() if logs_ws else 
-            for row in values[1:]:
-                if len(row) < 4:
-                    continue
-                if str(row).strip().lower() != username.strip().lower():
-                    continue
-                try:
-                    row_date = datetime.strptime(str(row)[:10], "%Y-%m-%d").date()
-                except ValueError:
-                    continue
-                days_ago = (today - row_date).days
-                if 0 <= days_ago < 7:
-                    activity[6 - days_ago] += 1
-        except Exception:
-            pass
-
-        points = checked * 2 + suggested * 5
-
-        # Лучший результат в игре — для игрового ранга
-        best_game = 0
-        try:
-            game_ws = ensure_worksheet(sheet, "GameScores")
-            if game_ws:
-                for row in game_ws.get_all_values()[1:]:
-                    if len(row) >= 2 and \
-                            str(row).strip().lower() == username.strip().lower():
-                        best_game = max(best_game, int(float(row or 0)))
-        except Exception:
-            pass
-
+        ws = ensure_worksheet(sheet, "Facts")
+        if not ws:
+            return jsonify({"error": "Лист Facts не найден"}), 503
+        
+        # Берем все факты, кроме тех, что помечены как AI (чтобы не брать сгенерированные на лету)
+        records = [r for r in ws.get_all_records() if str(r.get('Источник', '')).lower() != 'ai']
+        if not records:
+            return jsonify({"error": "Нет фактов в базе"}), 404
+            
+        # Простая логика: берем случайный факт
+        chosen = random.choice(records)
         return jsonify({
-            "checked": checked,
-            "suggested": suggested,
-            "points": points,
-            "level": level_name(points),
-            "activity": activity,
-            "streak": read_streak(username).get("streak", 0),
-            "best_streak": read_streak(username).get("best_streak", 0),
-            "total_days": 0,  # Можно дописать логику, если нужно
-            "avatar": None,  # Можно дописать логику, если нужно
-            "game_best": best_game,
-            "game_level": game_rank(best_game)
+            "claim": chosen.get('Утверждение', ''),
+            "verdict": _normalize_verdict(chosen.get('Вердикт', '')),
+            "explanation": chosen.get('Объяснение', '')
         })
-    except Exception:
-        return jsonify(base)
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({"error": str(e)}), 500
 
-
+# ============================================================
+# ЗАПУСК СЕРВЕРА
+# ============================================================
 if __name__ == '__main__':
     # Для локальной разработки
     app.run(host='0.0.0.0', port=5000, debug=True)
