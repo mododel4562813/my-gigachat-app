@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Перепроверим — Не верь, а проверь</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=25">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=26">
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans:wght@400;700&display=swap" rel="stylesheet">
     <script>
         try {
@@ -16,6 +16,9 @@
     </script>
 </head>
 <body>
+    <!-- ГИРЛЯНДА (только в новогоднем режиме) -->
+    <div class="garland" id="garland" hidden></div>
+
     <div class="background-blobs">
         <div class="blob blob-1"></div>
         <div class="blob blob-2"></div>
@@ -27,6 +30,7 @@
     <nav class="menu" id="menu" role="navigation">
         <a href="#" data-tab="home" class="active">🔍 Проверка мифов</a>
         <a href="#" data-tab="game">🎮 Миф vs Правда</a>
+        <a href="#" data-tab="tree" hidden>🎄 Ёлка мифов</a>
         <a href="#" data-tab="useful">📚 Полезная информация</a>
         <a href="#" data-tab="blog">📝 Блог Веры</a>
         <a href="#" data-tab="reviews">💬 Обсуждение</a>
@@ -45,7 +49,8 @@
         </div>
     </nav>
 
-    <!-- ТЕМА СПРАВА -->
+    <!-- ТЕМА И НОВОГОДНИЙ РЕЖИМ СПРАВА -->
+    <button class="theme-btn xmas-btn" id="xmasBtn" aria-label="Новогодний режим">🎄</button>
     <button class="theme-btn" id="themeBtn" aria-label="Переключить тему">🌙</button>
 
     <div class="app-container">
@@ -56,6 +61,7 @@
                 <span class="logo-icon">✨</span>
             </div>
             <p class="slogan">Не верь, а проверь</p>
+            <div class="token-badge" id="tokenBadge" hidden>🪙 <b id="tokenCount">0</b></div>
         </header>
 
         <!-- ПОЛОСКА РЕЙТИНГА ПЛАТФОРМЫ -->
@@ -195,12 +201,46 @@
                 </div>
             </div>
 
+            <!-- ===== ЁЛКА МИФОВ (новогодний режим) ===== -->
+            <div class="tab-panel" id="panelTree">
+                <div class="tree-section">
+                    <h3 class="tree-title">🎄 Ёлка мифов</h3>
+                    <p class="tree-sub">Отвечайте на новогодние мифы — за каждый верный ответ на ёлку вешается шарик, а вам капают токены!</p>
+
+                    <div class="tree-wrap">
+                        <img src="{{ url_for('static', filename='AtreeofMyths.PNG') }}"
+                             alt="Ёлка мифов" class="tree-img">
+                        <div id="treeOrnaments"></div>
+                    </div>
+
+                    <div class="game-card tree-card">
+                        <p class="game-statement" id="treeStatement">Загружаем вопрос…</p>
+
+                        <div class="game-buttons">
+                            <button class="btn-myth" id="treeMyth">Миф</button>
+                            <button class="btn-truth" id="treeTruth">Правда</button>
+                        </div>
+
+                        <div class="game-feedback" id="treeFeedback" hidden>
+                            <p class="game-verdict" id="treeVerdict"></p>
+                            <p class="game-explain" id="treeExplain"></p>
+                        </div>
+
+                        <div class="tree-score">🎁 Шариков на ёлке: <b id="treeCount">0</b></div>
+                        <p class="tree-login-hint" id="treeLoginHint" hidden>Войдите в аккаунт — и за шарики будут капать токены! 🪙</p>
+
+                        <button class="btn-secondary" id="treeNext" hidden>Следующий миф →</button>
+                    </div>
+                </div>
+            </div>
+
             <!-- ===== ПОЛЕЗНАЯ ИНФОРМАЦИЯ ===== -->
             <div class="tab-panel" id="panelUseful">
                 <section class="useful-section">
 
                     <div class="vera-hero">
-                        <img src="{{ url_for('static', filename='vera-search.png') }}"
+                        <img id="veraSearchImg"
+                             src="{{ url_for('static', filename='vera-search.png') }}"
                              alt="Вера с лупой" class="vera-hero-img">
                         <div class="vera-hero-text">
                             <h3 class="useful-title">📚 Полезная информация</h3>
@@ -255,8 +295,9 @@
             <!-- ===== БЛОГ ВЕРЫ ===== -->
             <div class="tab-panel" id="panelBlog">
                 <div class="vera-hero">
-                    <img src="{{ url_for('static', filename='vera_blog.png') }}"
-     alt="Вера за ноутбуком" class="vera-hero-img">
+                    <img id="veraBlogImg"
+                         src="{{ url_for('static', filename='vera_blog.png') }}"
+                         alt="Вера за ноутбуком" class="vera-hero-img">
                     <div class="vera-hero-text">
                         <h3 class="useful-title">📝 Блог Веры</h3>
                         <p class="useful-sub">Заметки фактчекера: разборы мифов и новости проекта</p>
@@ -336,6 +377,7 @@
                             <span class="cabinet-level-chip" id="cabinetLevelChip">🌱 Новичок</span>
                             <span class="cabinet-level-chip" id="cabinetStreakChip">🔥 Серия: 0 дн.</span>
                             <span class="cabinet-level-chip" id="gameLevelChip"></span>
+                            <span class="cabinet-level-chip token-chip" id="cabinetTokenChip" hidden>🪙 0</span>
                         </div>
                         <button class="btn-logout" onclick="logout()">Выйти</button>
                     </div>
@@ -398,6 +440,6 @@
         </footer>
     </div>
 
-    <script src="{{ url_for('static', filename='script.js') }}?v=10"></script>
+    <script src="{{ url_for('static', filename='script.js') }}?v=11"></script>
 </body>
 </html>
