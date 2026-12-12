@@ -1148,20 +1148,25 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
    НОВОГОДНИЙ РЕЖИМ, ТОКЕНЫ И ЁЛКА МИФОВ
    ============================================================ */
 
-/* Светлая «сказочная» новогодняя тема: зимнее небо с закатным сиянием */
+/* Светлая «сказочная» новогодняя тема: зимнее небо с закатным сиянием.
+   Акцентные цвета — голубые (небо и мороз), вместо красных */
 body.xmas {
     --bg-top: #dcefff;
-    --bg-bottom: #fdeef4;
-    --primary: #d43d55;
-    --primary-hover: #b82a44;
-    --primary-soft: rgba(212, 61, 85, 0.14);
-    --shadow-lg: 0 10px 30px rgba(160, 90, 160, 0.18);
+    --bg-bottom: #eef5fd;
+    --primary: #0ea5e9;
+    --primary-hover: #0284c7;
+    --primary-soft: rgba(14, 165, 233, 0.15);
+    --shadow-lg: 0 10px 30px rgba(56, 189, 248, 0.22);
 }
 
-/* Новогодний режим поверх тёмной темы: звёздная зимняя ночь (не бордовая) */
+/* Новогодний режим поверх тёмной темы: звёздная зимняя ночь (не бордовая).
+   Акцент остаётся голубым */
 body.dark.xmas {
     --bg-top: #1b2a52;
     --bg-bottom: #3a2354;
+    --primary: #38bdf8;
+    --primary-hover: #0ea5e9;
+    --primary-soft: rgba(56, 189, 248, 0.18);
     --surface: rgba(28, 34, 66, 0.88);
     --surface-solid: #232a4e;
     --inner: rgba(255, 255, 255, 0.06);
@@ -1179,29 +1184,39 @@ body.xmas::before {
     pointer-events: none;
     background:
         radial-gradient(ellipse at 15% 10%, rgba(255, 214, 165, 0.45), transparent 50%),
-        radial-gradient(ellipse at 85% 15%, rgba(255, 183, 214, 0.4), transparent 50%),
+        radial-gradient(ellipse at 85% 15%, rgba(186, 230, 253, 0.5), transparent 50%),
         radial-gradient(ellipse at 50% 90%, rgba(178, 235, 242, 0.5), transparent 55%);
 }
 
 /* Кнопка праздника — левее кнопки темы */
 .xmas-btn { right: 70px; }
 .xmas-btn.active {
-    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.55);
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.55);
     transform: scale(1.06);
 }
 
-/* Гирлянда поверх верхней кромки — крупнее и заметнее */
+/* Гирлянда поверх верхней кромки — крупная, яркая и хорошо заметная */
 .garland {
     position: fixed;
-    top: -6px;
+    top: -4px;
     left: 0;
     right: 0;
-    height: 72px;
+    height: 110px;
     background: url('/static/garland_DecorChristmas.png') top center repeat-x;
     background-size: auto 100%;
     z-index: 240;
     pointer-events: none;
-    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35)) brightness(1.15);
+    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45))
+            saturate(1.35)
+            brightness(1.3)
+            contrast(1.05);
+    animation: garlandGlow 2.8s ease-in-out infinite;
+}
+
+/* Лёгкое «мигание» гирлянды, как у настоящих лампочек */
+@keyframes garlandGlow {
+    0%, 100% { filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45)) saturate(1.35) brightness(1.3) contrast(1.05); }
+    50%      { filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.5)) saturate(1.55) brightness(1.55) contrast(1.1); }
 }
 
 /* Снег */
@@ -1246,7 +1261,7 @@ body.xmas::before {
     100% { opacity: 0; transform: translate(-50%, -34px) scale(1); }
 }
 
-.token-chip { background: rgba(245, 158, 11, 0.16); color: #b45309; }
+.token-chip { background: rgba(14, 165, 233, 0.16); color: #0369a1; }
 
 /* ===== Ёлка мифов ===== */
 .tree-section h3 { text-align: center; margin-bottom: 6px; font-size: 1.3rem; font-weight: 800; }
@@ -1337,6 +1352,9 @@ body.xmas::before {
     .blog-post-head { align-items: flex-start; }
     .like-btn { padding: 8px 16px; }
 
+    /* Гирлянда чуть скромнее на телефонах, чтобы не съедала экран */
+    .garland { height: 84px; }
+
     /* Полоска рейтинга: тонкие строки на всю ширину */
     .platform-bar {
         display: flex;
@@ -1413,13 +1431,13 @@ body.xmas::before {
 }
 
 /* ============================================================
-   УВАЖЕНИЕ К БАТАРЕЙКЕ: анимации отключаются,
+   Анимации отключаются,
    если в системе стоит «уменьшить движение»
    ============================================================ */
 @media (prefers-reduced-motion: reduce) {
     .mascot img, .logo-icon, #checkBtn::after,
     .pb-icon.pb-pulse,
-    .vera-hero-img, .acc-body {
+    .vera-hero-img, .acc-body, .garland {
         animation: none !important;
     }
 }
