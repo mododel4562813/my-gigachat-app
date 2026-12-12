@@ -1145,140 +1145,42 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 }
 
 /* ============================================================
-   АДАПТИВНОСТЬ
-   ============================================================ */
-@media (max-width: 768px) {
-    .glass-card { padding: 20px; }
-}
-
-@media (max-width: 640px) {
-    .app-container { padding: 84px 12px 30px; }
-    h1 { font-size: 1.4rem; }
-    .mascot { flex-direction: column; text-align: center; }
-    .mascot img { width: 120px; margin: 0 auto 16px; }
-    .mascot-speech { max-width: 100%; }
-    .cabinet-stats { grid-template-columns: 1fr; }
-    .game-buttons { flex-direction: column; }
-    .btn-myth, .btn-truth { width: 100%; }
-    .explanation-box { padding: 12px 14px; }
-    .vera-hero { flex-direction: column; gap: 12px; text-align: center; }
-    .vera-hero-img { width: 84px; margin: 0 auto; }
-    .useful-title { font-size: 1.15rem; }
-    .acc-item summary { padding: 14px 40px 14px 14px; font-size: 0.95rem; }
-    .acc-body { padding: 0 14px 14px; }
-    .blog-post-footer { flex-wrap: wrap; }
-    .blog-post-head { align-items: flex-start; }
-    .like-btn { padding: 8px 16px; }
-
-    /* Полоска рейтинга: тонкие строки на всю ширину */
-    .platform-bar {
-        display: flex;
-        flex-direction: column;
-        align-items: stretch;
-        gap: 0;
-        max-width: none;
-        padding: 4px 16px;
-        margin: 0 2px 16px;
-        border-radius: 16px;
-    }
-    .pb-item {
-        width: 100%;
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 9px 0;
-        text-align: left;
-    }
-    .pb-item + .pb-item { border-top: 1px dashed var(--border); }
-    .pb-icon {
-        font-size: 22px;
-        width: 28px;
-        text-align: center;
-        flex-shrink: 0;
-    }
-    .pb-text {
-        flex: 1;
-        flex-direction: row;
-        align-items: baseline;
-        gap: 8px;
-        min-width: 0;
-    }
-    .pb-text b {
-        font-size: 15px;
-        max-width: none;
-        flex-shrink: 0;
-    }
-    .pb-text span {
-        font-size: 12.5px;
-        color: var(--text-muted);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    /* Достижения — горизонтальная лента с прокруткой */
-    .badges {
-        display: flex;
-        overflow-x: auto;
-        gap: 12px;
-        padding-bottom: 12px;
-        scrollbar-width: thin;
-        scrollbar-color: var(--border) transparent;
-    }
-    .badges::-webkit-scrollbar { height: 6px; }
-    .badges::-webkit-scrollbar-track { background: transparent; }
-    .badges::-webkit-scrollbar-thumb {
-        background: var(--border);
-        border-radius: 3px;
-    }
-    .badge {
-        min-width: 130px;
-        flex-shrink: 0;
-        padding: 14px 10px;
-    }
-    .badge-emoji { font-size: 2rem; line-height: 1; }
-    .badge-name { font-size: 0.88rem; margin-top: 6px; }
-    .badge-desc { font-size: 0.76rem; margin-top: 4px; }
-    .cabinet-achievements {
-        padding-top: 12px;
-        border-top: 1px solid var(--border);
-    }
-}
-
-/* ============================================================
-    Анимации отключаются,
-   если в системе стоит «уменьшить движение»
-   ============================================================ */
-@media (prefers-reduced-motion: reduce) {
-    .mascot img, .logo-icon, #checkBtn::after,
-    .pb-icon.pb-pulse,
-    .vera-hero-img, .acc-body {
-        animation: none !important;
-    }
-}
-/* ============================================================
    НОВОГОДНИЙ РЕЖИМ, ТОКЕНЫ И ЁЛКА МИФОВ
    ============================================================ */
 
+/* Светлая «сказочная» новогодняя тема: зимнее небо с закатным сиянием */
 body.xmas {
-    --bg-top: #14342b;
-    --bg-bottom: #641220;
-    --primary: #c81e3e;
-    --primary-hover: #a11228;
-    --primary-soft: rgba(200, 30, 62, 0.14);
-    --shadow-lg: 0 10px 30px rgba(200, 30, 62, 0.2);
+    --bg-top: #dcefff;
+    --bg-bottom: #fdeef4;
+    --primary: #d43d55;
+    --primary-hover: #b82a44;
+    --primary-soft: rgba(212, 61, 85, 0.14);
+    --shadow-lg: 0 10px 30px rgba(160, 90, 160, 0.18);
 }
 
-/* Новогодний режим поверх тёмной темы: хвоя и ягоды в ночи */
+/* Новогодний режим поверх тёмной темы: звёздная зимняя ночь (не бордовая) */
 body.dark.xmas {
-    --bg-top: #0a1f19;
-    --bg-bottom: #2a0b12;
-    --surface: rgba(22, 30, 32, 0.88);
-    --surface-solid: #1b2428;
+    --bg-top: #1b2a52;
+    --bg-bottom: #3a2354;
+    --surface: rgba(28, 34, 66, 0.88);
+    --surface-solid: #232a4e;
     --inner: rgba(255, 255, 255, 0.06);
     --text: #f3f4f6;
     --text-muted: #9ca3af;
     --border: rgba(255, 255, 255, 0.12);
+}
+
+/* Мягкое «сказочное» сияние по краям экрана (только в светлом xmas) */
+body.xmas::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse at 15% 10%, rgba(255, 214, 165, 0.45), transparent 50%),
+        radial-gradient(ellipse at 85% 15%, rgba(255, 183, 214, 0.4), transparent 50%),
+        radial-gradient(ellipse at 50% 90%, rgba(178, 235, 242, 0.5), transparent 55%);
 }
 
 /* Кнопка праздника — левее кнопки темы */
@@ -1288,17 +1190,18 @@ body.dark.xmas {
     transform: scale(1.06);
 }
 
-/* Гирлянда поверх верхней кромки */
+/* Гирлянда поверх верхней кромки — крупнее и заметнее */
 .garland {
     position: fixed;
-    top: 0;
+    top: -6px;
     left: 0;
     right: 0;
-    height: 46px;
+    height: 72px;
     background: url('/static/garland_DecorChristmas.png') top center repeat-x;
     background-size: auto 100%;
     z-index: 240;
     pointer-events: none;
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35)) brightness(1.15);
 }
 
 /* Снег */
@@ -1406,4 +1309,117 @@ body.dark.xmas {
 
 @media (prefers-reduced-motion: reduce) {
     .token-earn, .tree-ornament { animation: none !important; }
+}
+
+/* ============================================================
+   АДАПТИВНОСТЬ
+   ============================================================ */
+@media (max-width: 768px) {
+    .glass-card { padding: 20px; }
+}
+
+@media (max-width: 640px) {
+    .app-container { padding: 84px 12px 30px; }
+    h1 { font-size: 1.4rem; }
+    .mascot { flex-direction: column; text-align: center; }
+    .mascot img { width: 120px; margin: 0 auto 16px; }
+    .mascot-speech { max-width: 100%; }
+    .cabinet-stats { grid-template-columns: 1fr; }
+    .game-buttons { flex-direction: column; }
+    .btn-myth, .btn-truth { width: 100%; }
+    .explanation-box { padding: 12px 14px; }
+    .vera-hero { flex-direction: column; gap: 12px; text-align: center; }
+    .vera-hero-img { width: 84px; margin: 0 auto; }
+    .useful-title { font-size: 1.15rem; }
+    .acc-item summary { padding: 14px 40px 14px 14px; font-size: 0.95rem; }
+    .acc-body { padding: 0 14px 14px; }
+    .blog-post-footer { flex-wrap: wrap; }
+    .blog-post-head { align-items: flex-start; }
+    .like-btn { padding: 8px 16px; }
+
+    /* Полоска рейтинга: тонкие строки на всю ширину */
+    .platform-bar {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0;
+        max-width: none;
+        padding: 4px 16px;
+        margin: 0 2px 16px;
+        border-radius: 16px;
+    }
+    .pb-item {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 9px 0;
+        text-align: left;
+    }
+    .pb-item + .pb-item { border-top: 1px dashed var(--border); }
+    .pb-icon {
+        font-size: 22px;
+        width: 28px;
+        text-align: center;
+        flex-shrink: 0;
+    }
+    .pb-text {
+        flex: 1;
+        flex-direction: row;
+        align-items: baseline;
+        gap: 8px;
+        min-width: 0;
+    }
+    .pb-text b {
+        font-size: 15px;
+        max-width: none;
+        flex-shrink: 0;
+    }
+    .pb-text span {
+        font-size: 12.5px;
+        color: var(--text-muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Достижения — горизонтальная лента с прокруткой */
+    .badges {
+        display: flex;
+        overflow-x: auto;
+        gap: 12px;
+        padding-bottom: 12px;
+        scrollbar-width: thin;
+        scrollbar-color: var(--border) transparent;
+    }
+    .badges::-webkit-scrollbar { height: 6px; }
+    .badges::-webkit-scrollbar-track { background: transparent; }
+    .badges::-webkit-scrollbar-thumb {
+        background: var(--border);
+        border-radius: 3px;
+    }
+    .badge {
+        min-width: 130px;
+        flex-shrink: 0;
+        padding: 14px 10px;
+    }
+    .badge-emoji { font-size: 2rem; line-height: 1; }
+    .badge-name { font-size: 0.88rem; margin-top: 6px; }
+    .badge-desc { font-size: 0.76rem; margin-top: 4px; }
+    .cabinet-achievements {
+        padding-top: 12px;
+        border-top: 1px solid var(--border);
+    }
+}
+
+/* ============================================================
+   УВАЖЕНИЕ К БАТАРЕЙКЕ: анимации отключаются,
+   если в системе стоит «уменьшить движение»
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+    .mascot img, .logo-icon, #checkBtn::after,
+    .pb-icon.pb-pulse,
+    .vera-hero-img, .acc-body {
+        animation: none !important;
+    }
 }
