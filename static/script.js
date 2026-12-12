@@ -31,6 +31,142 @@ if (themeBtn) {
 }
 
 // ========================================================
+// НОВОГОДНИЙ РЕЖИМ + СНЕГ
+// ========================================================
+const xmasBtn = document.getElementById('xmasBtn');
+const garlandEl = document.getElementById('garland');
+const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let xmasOn = false;
+try { xmasOn = localStorage.getItem('xmas') === 'on'; } catch (e) {}
+
+// В новогоднем режиме картинки Веры получают суффикс Christmas
+function veraImgName(name) {
+    return xmasOn ? name + 'Christmas' : name;
+}
+
+// ---- Снег на canvas ----
+let snowCanvas = null, snowCtx = null, snowFlakes = [], snowRAF = null;
+
+function startSnow() {
+    if (REDUCED_MOTION || snowCanvas) return;
+    snowCanvas = document.createElement('canvas');
+    snowCanvas.className = 'snow-canvas';
+    document.body.appendChild(snowCanvas);
+    snowCtx = snowCanvas.getContext('2d');
+
+    function resize() {
+        snowCanvas.width = window.innerWidth;
+        snowCanvas.height = window.innerHeight;
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    snowFlakes = [];
+    for (let i = 0; i < 70; i++) {
+        snowFlakes.push({
+            x: Math.random() * window.innerWidth,
+            y: Math.random() * window.innerHeight,
+            r: 1 + Math.random() * 2.6,
+            speed: 0.4 + Math.random() * 1.2,
+            drift: Math.random() * 1.2 - 0.6,
+            opacity: 0.35 + Math.random() * 0.55
+        });
+    }
+
+    (function draw() {
+        if (!snowCanvas) return;
+        snowCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+        snowCtx.fillStyle = '#ffffff';
+        snowFlakes.forEach(function (f) {
+            snowCtx.globalAlpha = f.opacity;
+            snowCtx.beginPath();
+            snowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+            snowCtx.fill();
+            f.y += f.speed;
+            f.x += f.drift;
+            if (f.y > snowCanvas.height + 5) { f.y = -5; f.x = Math.random() * snowCanvas.width; }
+            if (f.x > snowCanvas.width + 5) f.x = -5;
+            if (f.x < -5) f.x = snowCanvas.width + 5;
+        });
+        snowRAF = requestAnimationFrame(draw);
+    })();
+}
+
+function stopSnow() {
+    if (snowRAF) cancelAnimationFrame(snowRAF);
+    snowRAF = null;
+    if (snowCanvas) snowCanvas.remove();
+    snowCanvas = null;
+    snowCtx = null;
+    snowFlakes = [];
+}
+
+function applyXmas(on) {
+    xmasOn = !!on;
+    document.body.classList.toggle('xmas', xmasOn);
+    try { localStorage.setItem('xmas', xmasOn ? 'on' : 'off'); } catch (e) {}
+
+    // Пункт «Ёлка мифов» виден только в новогоднем режиме
+    const treeLink = document.querySelector('.menu a[data-tab="tree"]');
+    if (treeLink) treeLink.hidden = !xmasOn;
+
+    // Новогодние версии картинок Веры
+    if (mascotImage) setMascotImage(lastMascotName);
+    const vSearch = document.getElementById('veraSearchImg');
+    if (vSearch) vSearch.src = '/static/' + veraImgName('vera-search') + '.png';
+    const vBlog = document.getElementById('veraBlogImg');
+    if (vBlog) vBlog.src = '/static/' + veraImgName('vera_blog') + '.png';
+
+    // Гирлянда и снег
+    if (garlandEl) garlandEl.hidden = !xmasOn;
+    if (xmasOn) startSnow(); else stopSnow();
+
+    if (xmasBtn) xmasBtn.classList.toggle('active', xmasOn);
+}
+
+if (xmasBtn) {
+    xmasBtn.addEventListener('click', function () {
+        applyXmas(!xmasOn);
+        burstConfetti();   // праздничный аккорд 🎄
+    });
+}
+
+// ========================================================
+// ТОКЕНЫ ПРАВДЫ — бейдж в шапке
+// ========================================================
+let tokenCount = 0;
+
+function setTokenCount(n) {
+    tokenCount = Number(n) || 0;
+    const badge = document.getElementById('tokenBadge');
+    const num = document.getElementById('tokenCount');
+    if (!badge || !num) return;
+    num.textContent = String(tokenCount);
+    badge.hidden = !currentUser;
+}
+
+function showTokenEarn(amount) {
+    if (!amount) return;
+    setTokenCount(tokenCount + amount);
+    const badge = document.getElementById('tokenBadge');
+    if (!badge) return;
+    const fly = document.createElement('span');
+    fly.className = 'token-earn';
+    fly.textContent = '+' + amount + ' 🪙';
+    badge.appendChild(fly);
+    setTimeout(function () { fly.remove(); }, 1800);
+}
+
+function refreshBalance() {
+    if (!currentUser) { setTokenCount(0); return; }
+    fetch('/api/balance?username=' + encodeURIComponent(currentUser))
+        .then(function (r) { return r.json(); })
+        .then(function (data) { if (!data.guest) setTokenCount(data.balance); })
+        .catch(function () {});
+}
+
+// ========================================================
 // ЛОКАЛИЗАЦИЯ (ru / en / be / zh)
 // ========================================================
 let currentLang = 'ru';
@@ -108,7 +244,17 @@ const I18N = {
         blog_sending: 'Публикуем...', blog_ok: 'Пост опубликован!',
         blog_empty: 'Постов пока нет — загляните позже! 📝',
         blog_load_fail: 'Не удалось загрузить посты 📡',
-        blog_like_err: 'Не удалось поставить лайк'
+        blog_like_err: 'Не удалось поставить лайк',
+        nav_tree: '🎄 Ёлка мифов',
+        tree_title: '🎄 Ёлка мифов',
+        tree_sub: 'Отвечайте на новогодние мифы — за каждый верный ответ на ёлку вешается шарик, а вам капают токены!',
+        tree_loading: 'Загружаем вопрос…',
+        tree_btn_next: 'Следующий миф →',
+        tree_score: 'Шариков на ёлке:',
+        tree_login_hint: 'Войдите в аккаунт — и за шарики будут капать токены! 🪙',
+        tree_right: 'Верно! 🎉', tree_wrong: 'Мимо 😅',
+        tree_true: 'Это правда', tree_myth: 'Это миф',
+        tree_full: 'Ёлка наряжена! С наступающим! 🎉'
     },
     en: {
         title: 'Double-Check — Don\u2019t Believe, Verify',
@@ -173,7 +319,17 @@ const I18N = {
         checks_word: 'Checks',
         avatar_loading: 'Uploading...', avatar_ok: 'Avatar updated! ✨', avatar_err: 'Connection error',
         pb_rating: 'platform rating', pb_best: 'best player',
-        pb_myth: 'myth of the day', pb_misses: 'your misses today'
+        pb_myth: 'myth of the day', pb_misses: 'your misses today',
+        nav_tree: '🎄 Tree of Myths',
+        tree_title: '🎄 Tree of Myths',
+        tree_sub: 'Answer festive myths — each correct answer hangs an ornament on the tree and earns you tokens!',
+        tree_loading: 'Loading a question…',
+        tree_btn_next: 'Next myth →',
+        tree_score: 'Ornaments on the tree:',
+        tree_login_hint: 'Sign in to earn tokens for ornaments! 🪙',
+        tree_right: 'Correct! 🎉', tree_wrong: 'Missed 😅',
+        tree_true: "It's true", tree_myth: "It's a myth",
+        tree_full: 'The tree is fully decorated! Happy holidays! 🎉'
     },
     be: {
         title: 'Пераправерым — Не веры, а правер',
@@ -238,7 +394,17 @@ const I18N = {
         checks_word: 'Праверак',
         avatar_loading: 'Загружаем...', avatar_ok: 'Аватар абноўлены! ✨', avatar_err: 'Памылка злучэння',
         pb_rating: 'рэйтынг платформы', pb_best: 'лепшы гулец',
-        pb_myth: 'міф дня', pb_misses: 'твае промахі сёння'
+        pb_myth: 'міф дня', pb_misses: 'твае промахі сёння',
+        nav_tree: '🎄 Ялінка міфаў',
+        tree_title: '🎄 Ялінка міфаў',
+        tree_sub: 'Адказвайце на навагоднія міфы — за кожны правільны адказ на ялінку вешаецца шарык, а вам капаюць токены!',
+        tree_loading: 'Загружаем пытанне…',
+        tree_btn_next: 'Наступны міф →',
+        tree_score: 'Шарыкаў на ялінцы:',
+        tree_login_hint: 'Увайдзіце ў акаўнт — і за шарыкі будуць капаць токены! 🪙',
+        tree_right: 'Правільна! 🎉', tree_wrong: 'Міма 😅',
+        tree_true: 'Гэта праўда', tree_myth: 'Гэта міф',
+        tree_full: 'Ялінка ўбраная! З надыходным святам! 🎉'
     },
     zh: {
         title: '重新核实 — 不要相信，要验证',
@@ -303,7 +469,17 @@ const I18N = {
         checks_word: '次核查',
         avatar_loading: '正在上传……', avatar_ok: '头像已更新！✨', avatar_err: '连接错误',
         pb_rating: '平台评分', pb_best: '最佳玩家',
-        pb_myth: '今日谣言', pb_misses: '你今日的失误'
+        pb_myth: '今日谣言', pb_misses: '你今日的失误',
+        nav_tree: '🎄 传说圣诞树',
+        tree_title: '🎄 传说圣诞树',
+        tree_sub: '回答节日传说——每答对一题，树上就挂上一颗彩球，还能赚取代币！',
+        tree_loading: '正在加载问题……',
+        tree_btn_next: '下一个传说 →',
+        tree_score: '树上的彩球：',
+        tree_login_hint: '登录后挂彩球即可赚取代币！🪙',
+        tree_right: '答对了！🎉', tree_wrong: '差一点 😅',
+        tree_true: '这是真相', tree_myth: '这是谣言',
+        tree_full: '圣诞树装饰完毕！节日快乐！🎉'
     }
 };
 
@@ -326,6 +502,7 @@ function setLanguage(lang) {
     // Меню
     setText(document.querySelector('.menu a[data-tab="home"]'), T('nav_home'));
     setText(document.querySelector('.menu a[data-tab="game"]'), T('nav_game'));
+    setText(document.querySelector('.menu a[data-tab="tree"]'), T('nav_tree'));
     setText(document.querySelector('.menu a[data-tab="useful"]'), T('nav_useful'));
     setText(document.querySelector('.menu a[data-tab="blog"]'), T('nav_blog'));
     setText(document.querySelector('.menu a[data-tab="reviews"]'), T('nav_reviews'));
@@ -394,6 +571,14 @@ function setLanguage(lang) {
     if (!gameLoaded && currentQuestion === null && gameStatement) {
         gameStatement.textContent = T('game_loading');
     }
+
+    // Ёлка мифов
+    setText(document.querySelector('.tree-title'), T('tree_title'));
+    setText(document.querySelector('.tree-sub'), T('tree_sub'));
+    if (!treeCurrent) setText(document.getElementById('treeStatement'), T('tree_loading'));
+    setText(document.getElementById('treeMyth'), T('btn_myth'));
+    setText(document.getElementById('treeTruth'), T('btn_truth'));
+    setText(document.getElementById('treeNext'), T('tree_btn_next'));
 
     // Обсуждение
     const comH = document.querySelector('.comments-section h3');
@@ -488,7 +673,7 @@ if (menuBtn && menuEl) {
     });
 }
 
-const PANELS = ['Home', 'Game', 'Useful', 'Blog', 'Reviews', 'Report', 'Profile'];
+const PANELS = ['Home', 'Game', 'Tree', 'Useful', 'Blog', 'Reviews', 'Report', 'Profile'];
 
 function showPanel(name) {
     PANELS.forEach(function (p) {
@@ -523,11 +708,15 @@ function switchTab(name) {
         return;
     }
     const map = {
-        home: 'Home', game: 'Game', useful: 'Useful', blog: 'Blog',
+        home: 'Home', game: 'Game', tree: 'Tree', useful: 'Useful', blog: 'Blog',
         reviews: 'Reviews', report: 'Report', profile: 'Profile'
     };
     showPanel(map[name] || 'Home');
     if (name === 'game') loadGameOnce();
+    if (name === 'tree' && !treeLoaded) {
+        treeLoaded = true;
+        treeNext();
+    }
 }
 
 document.querySelectorAll('.menu a').forEach(function (link) {
@@ -591,10 +780,12 @@ function mascotPhrase(kind) {
     return pack[kind] !== undefined ? pack[kind] : MASCOT_PHRASES.ru[kind];
 }
 
+let lastMascotName = 'vera_hello';
 function setMascotImage(name) {
     if (!mascotImage) return;
+    lastMascotName = name;
     mascotImage.style.display = '';
-    mascotImage.src = '/static/' + name + '.png';
+    mascotImage.src = '/static/' + veraImgName(name) + '.png';
 }
 
 function react(verdict) {
@@ -669,6 +860,7 @@ function sendCheck() {
         react(data.verdict || '');
         document.getElementById('challengeOpen').hidden = false;
         addHistory(text, verdict);   // запись в историю кабинета
+        if (data.tokens) showTokenEarn(data.tokens);
     })
     .catch(function () {
         speech.innerHTML = T('net_error');
@@ -859,6 +1051,7 @@ function doAuth() {
             setAuthCookie(currentUser);   // сервер узнаёт админа по этой cookie
             showCabinet(currentUser);
             loadProfile(currentUser);
+            refreshBalance();
         } else {
             status.textContent = data.error || T('auth_fail');
             status.className = 'auth-status err';
@@ -880,6 +1073,8 @@ function logout() {
     document.getElementById('authUsername').value = '';
     document.getElementById('authPassword').value = '';
     document.getElementById('authStatus').textContent = '';
+    const tb = document.getElementById('tokenBadge');
+    if (tb) tb.hidden = true;
 }
 
 // ========================================================
@@ -994,6 +1189,7 @@ function syncVisit() {
             }
             const chip = document.getElementById('cabinetStreakChip');
             if (chip) chip.textContent = streakChipText(myVisits.streak);
+            if (data.balance !== undefined) setTokenCount(data.balance);
             renderAchievements(
                 parseInt(document.getElementById('statChecked').textContent) || 0,
                 parseInt(document.getElementById('statSuggested').textContent) || 0,
@@ -1129,6 +1325,7 @@ function loadProfile(username) {
         // Игровой ранг из кабинета (серверные GAME_RANKS)
         const gameChip = document.getElementById('gameLevelChip');
         if (gameChip) gameChip.textContent = data.game_level || '🌱 Новичок';
+        if (data.balance !== undefined) setTokenCount(data.balance);
 
         // Прогресс до следующего уровня
         const li = levelIndexForPoints(points);
@@ -1304,38 +1501,44 @@ function createBlogPost() {
 }
 
 // ========================================================
-// ОБСУЖДЕНИЕ (настоящий API /api/review и /api/reviews)
+// ОБСУЖДЕНИЕ (настоящий API /api/comments; токены за комментарий)
 // ========================================================
 function sendComment() {
-    const name = currentUser
-        || document.getElementById('commentName').value.trim()
-        || T('guest');
     const text = document.getElementById('commentText').value.trim();
     if (!text) return;
-    fetch('/api/review', {
+    const name = currentUser
+        || document.getElementById('commentName').value.trim()
+        || 'Аноним';
+    const btn = document.querySelector('.comments-section .btn-secondary');
+    if (btn) btn.disabled = true;
+
+    fetch('/api/comments', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name, review: text })
+        body: JSON.stringify({ username: name, text: text })
     })
-    .then(function () {
+    .then(function (r) { return r.json(); })
+    .then(function (data) {
+        if (data.error) { alert(data.error); return; }
         document.getElementById('commentText').value = '';
+        if (data.tokens) showTokenEarn(data.tokens);
         loadComments();
     })
-    .catch(function () {});
+    .catch(function () {})
+    .finally(function () { if (btn) btn.disabled = false; });
 }
 
 function loadComments() {
-    fetch('/api/reviews')
+    fetch('/api/comments')
     .then(function (r) { return r.json(); })
     .then(function (data) {
         const list = document.getElementById('commentsList');
         if (!list) return;
         list.innerHTML = '';
-        (data.reviews || []).forEach(function (c) {
+        (data.comments || []).forEach(function (c) {
             const div = document.createElement('div');
             div.className = 'comment';
 
-            // Аватар автора (если есть)
             const avat = document.createElement('div');
             avat.className = 'comment-avatar';
             if (c.avatar) {
@@ -1343,7 +1546,7 @@ function loadComments() {
                 avat.style.backgroundSize = 'cover';
                 avat.style.backgroundPosition = 'center';
             } else {
-                avat.textContent = (c.name || T('guest')).charAt(0).toUpperCase();
+                avat.textContent = (c.author || 'А').charAt(0).toUpperCase();
             }
             div.appendChild(avat);
 
@@ -1355,7 +1558,7 @@ function loadComments() {
             head.className = 'comment-header';
             const author = document.createElement('span');
             author.className = 'comment-author';
-            author.textContent = c.name || T('guest');
+            author.textContent = c.author || T('anonymous');
             const time = document.createElement('span');
             time.textContent = c.date || '';
             head.appendChild(author); head.appendChild(time);
@@ -1365,15 +1568,6 @@ function loadComments() {
             body.textContent = c.text || '';
 
             bodyWrap.appendChild(head); bodyWrap.appendChild(body);
-
-            // Оценка в звёздах (сервер присылает rating 1–5)
-            if (c.rating) {
-                const stars = document.createElement('div');
-                stars.className = 'comment-stars';
-                stars.textContent = '★'.repeat(Math.max(1, Math.min(5, Number(c.rating) || 0)));
-                bodyWrap.appendChild(stars);
-            }
-
             div.appendChild(bodyWrap);
             list.appendChild(div);
         });
@@ -1522,7 +1716,10 @@ function saveGameRound() {
             score: roundScore,
             total: roundTotal
         })
-    }).catch(function () {});
+    })
+    .then(function (r) { return r.json(); })
+    .then(function (data) { if (data.tokens) showTokenEarn(data.tokens); })
+    .catch(function () {});
     roundScore = 0;
     roundTotal = 0;
 }
@@ -1675,6 +1872,130 @@ function burstConfetti() {
 }
 
 // ========================================================
+// 🎄 ЁЛКА МИФОВ
+// ========================================================
+const XMAS_QUESTIONS = [
+    { statement: 'Мандарины лечат простуду', truth: false,
+      explain: 'Мандарины вкусны и полезны, но витамин C не лечит простуду — болезнь проходит сама, а «лечение» просто совпадает с её естественным течением.' },
+    { statement: 'В мандариновой кожуре содержатся эфирные масла', truth: true,
+      explain: 'Именно поэтому цедра так ароматна: масла содержатся в кожуре в большом количестве.' },
+    { statement: 'Если съесть много мандаринов, кожа может пожелтеть', truth: true,
+      explain: 'Это каротинодермия: избыток каротина откладывается в коже. Она безвредна и проходит, когда мандаринов становится меньше.' },
+    { statement: 'Мороз убивает все вирусы в квартире, если открыть окно', truth: false,
+      explain: 'Проветривание лишь снижает концентрацию вирусов в воздухе. Вирусы прекрасно переживают мороз — иначе зима не была бы сезоном эпидемий.' },
+    { statement: 'Живая ёлка может вызывать аллергию', truth: true,
+      explain: 'Чаще всего реагируют не на само дерево, а на пыльцу и плесень, которые оно приносит с собой.' },
+    { statement: 'Оливье и салаты с майонезом можно хранить в тепле хоть весь вечер', truth: false,
+      explain: 'Скоропортящиеся блюда больше двух часов вне холодильника — риск пищевого отравления.' },
+    { statement: 'Финики содержат больше сахара, чем конфеты', truth: true,
+      explain: 'В сушёных финиках до 70% сахара — вкусно, но по сладости они вперёд многих конфет.' },
+    { statement: 'Гирлянду можно оставлять включённой на всю ночь без присмотра', truth: false,
+      explain: 'Праздничную электрику на ночь лучше выключать — это базовая пожарная безопасность.' },
+    { statement: 'Мишура и мелкие ёлочные игрушки опасны для кошек и собак', truth: true,
+      explain: 'Питомцы могут проглотить блёстки и пораниться об осколки — ветеринары советуют вешать их повыше.' },
+    { statement: 'Мандарины стали новогодним символом из-за зимнего сезона их поставок', truth: true,
+      explain: 'Абхазские мандарины поспевали как раз к декабрю, поэтому с советских времён они и остались символом Нового года.' }
+];
+
+const TREE_SLOTS = [
+    { x: 50, y: 14 }, { x: 39, y: 24 }, { x: 61, y: 24 },
+    { x: 30, y: 36 }, { x: 50, y: 36 }, { x: 70, y: 36 },
+    { x: 22, y: 50 }, { x: 42, y: 50 }, { x: 60, y: 50 }, { x: 78, y: 50 },
+    { x: 34, y: 64 }, { x: 66, y: 64 }
+];
+const ORNAMENT_COLORS = ['#e11d48', '#f59e0b', '#22c55e', '#38bdf8', '#a855f7', '#fbbf24'];
+
+let treeQueue = [];
+let treeCurrent = null;
+let treeOrnaments = 0;
+let treeLoaded = false;
+
+function hangOrnament() {
+    const wrap = document.getElementById('treeOrnaments');
+    if (!wrap) return;
+    const slot = TREE_SLOTS[treeOrnaments % TREE_SLOTS.length];
+    const orn = document.createElement('div');
+    orn.className = 'tree-ornament';
+    orn.style.left = slot.x + '%';
+    orn.style.top = slot.y + '%';
+    orn.style.background = 'radial-gradient(circle at 35% 30%, rgba(255,255,255,.5), transparent 60%), ' +
+        ORNAMENT_COLORS[treeOrnaments % ORNAMENT_COLORS.length];
+    wrap.appendChild(orn);
+    treeOrnaments++;
+    const counter = document.getElementById('treeCount');
+    if (counter) counter.textContent = String(treeOrnaments);
+    if (treeOrnaments === TREE_SLOTS.length) {
+        const fb = document.getElementById('treeFeedback');
+        if (fb) fb.hidden = false;
+        const v = document.getElementById('treeVerdict');
+        if (v) { v.textContent = T('tree_full'); v.className = 'game-verdict right'; }
+    }
+}
+
+function treeNext() {
+    const st = document.getElementById('treeStatement');
+    if (!st) return;
+    if (!treeQueue.length) treeQueue = XMAS_QUESTIONS.slice();
+    treeCurrent = treeQueue.splice(Math.floor(Math.random() * treeQueue.length), 1)[0];
+    if (!treeQueue.length) treeQueue = XMAS_QUESTIONS.slice();
+    st.textContent = treeCurrent.statement;
+    const fb = document.getElementById('treeFeedback');
+    if (fb) fb.hidden = true;
+    const nx = document.getElementById('treeNext');
+    if (nx) nx.hidden = true;
+    const m = document.getElementById('treeMyth');
+    const t = document.getElementById('treeTruth');
+    if (m) m.disabled = false;
+    if (t) t.disabled = false;
+}
+
+function treeAnswer(userSaysTruth) {
+    if (!treeCurrent) return;
+    const correct = userSaysTruth === treeCurrent.truth;
+    const m = document.getElementById('treeMyth');
+    const t = document.getElementById('treeTruth');
+    if (m) m.disabled = true;
+    if (t) t.disabled = true;
+
+    const v = document.getElementById('treeVerdict');
+    const ex = document.getElementById('treeExplain');
+    if (correct) {
+        if (v) { v.textContent = T('tree_right'); v.className = 'game-verdict right'; }
+        hangOrnament();
+        burstConfetti();
+        if (currentUser) {
+            fetch('/api/xmas/ornament', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    username: currentUser,
+                    statement: treeCurrent.statement,
+                    correct: true
+                })
+            })
+            .then(function (r) { return r.json(); })
+            .then(function (data) { if (data.tokens) showTokenEarn(data.tokens); })
+            .catch(function () {});
+        }
+    } else {
+        if (v) { v.textContent = T('tree_wrong'); v.className = 'game-verdict wrong'; }
+    }
+    if (ex) ex.textContent =
+        (treeCurrent.truth ? T('tree_true') : T('tree_myth')) + '. ' + treeCurrent.explain;
+    const fb = document.getElementById('treeFeedback');
+    if (fb) fb.hidden = false;
+    const nx = document.getElementById('treeNext');
+    if (nx) nx.hidden = false;
+}
+
+const treeMythBtn = document.getElementById('treeMyth');
+const treeTruthBtn = document.getElementById('treeTruth');
+const treeNextBtn = document.getElementById('treeNext');
+if (treeMythBtn) treeMythBtn.addEventListener('click', function () { treeAnswer(false); });
+if (treeTruthBtn) treeTruthBtn.addEventListener('click', function () { treeAnswer(true); });
+if (treeNextBtn) treeNextBtn.addEventListener('click', treeNext);
+
+// ========================================================
 // ИНИЦИАЛИЗАЦИЯ ЯЗЫКА (селект в меню)
 // ========================================================
 const langSelect = document.getElementById('langSelect');
@@ -1697,3 +2018,7 @@ if (currentUser) {
 
 updateBlogAdminVisibility();
 setLanguage(currentLang);
+
+// Новогодний режим и баланс — в самом конце, когда все функции определены
+applyXmas(xmasOn);
+if (currentUser) refreshBalance();
