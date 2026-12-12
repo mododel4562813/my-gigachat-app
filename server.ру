@@ -717,6 +717,8 @@ TOKEN_FOR_COMMENT = 5       # за комментарий
 COMMENT_DAILY_LIMIT = 3     # максимум начислений за комментарии в день
 TOKEN_GAME_FINISH = 5       # за завершённую партию (раз в день)
 TOKEN_GAME_RECORD = 15      # за новый личный рекорд
+TOKEN_FOR_TREE = 3          # за верный ответ на ёлке
+TREE_DAILY_LIMIT = 5        # максимум начислений за ёлку в день
 
 
 def _count_rows_today(ws, username, login_col, date_col):
@@ -1167,6 +1169,40 @@ def game_result():
         traceback.print_exc()
 
     return jsonify({"status": "ok", "tokens": earned})
+
+
+# ============================================================
+# ЁЛКА МИФОВ (новогодний бонус)
+# ============================================================
+@app.route('/api/xmas/ornament', methods=['POST'])
+def xmas_ornament():
+    data = request.get_json() or {}
+    username = str(data.get('username', '')).strip()[:50]
+    if not username:
+        return jsonify({"error": "Шарики с токенами — только для зарегистрированных"}), 400
+
+    sheet = get_sheet()
+    if sheet is None:
+        return jsonify({"error": "База недоступна"}), 503
+    ws = ensure_worksheet(sheet, "XmasTree")
+    if ws is None:
+        return jsonify({"error": "Лист недоступен"}), 503
+    ensure_headers(ws, ["Логин", "Миф", "Дата"])
+
+    correct = bool(data.get('correct'))
+    if correct:
+        append_row_by_headers(ws, {
+            "Логин": username,
+            "Миф": str(data.get('statement', ''))[:200],
+            "Дата": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        })
+        try:
+            today_correct = _count_rows_today(ws, username, 1, 3)
+            if today_correct <= TREE_DAILY_LIMIT:
+                add_tokens(username, TOKEN_FOR_TREE, "Ёлка мифов")
+        except Exception:
+            pass
+    return jsonify({"status": "ok", "tokens": TOKEN_FOR_TREE if correct else 0})
 
 
 # ============================================================
