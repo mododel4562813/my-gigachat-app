@@ -561,7 +561,8 @@ def hash_password(password):
 
 USER_HEADERS = ["Логин", "Пароль (хэш)", "Дата регистрации"]
 USER_EXTRA_HEADERS = ["Последний визит", "Серия", "Лучшая серия",
-                      "Всего дней", "Аватар (base64)"]
+                      "Всего дней", "Аватар (base64)",
+                      "Баланс", "Дата последнего бонуса за игру"]
 
 
 def _users_colmap(ws):
@@ -651,10 +652,16 @@ def update_streak_in_sheet(username):
             ws.update_cell(row_idx, c_streak, streak)
             ws.update_cell(row_idx, c_best, best)
             ws.update_cell(row_idx, c_total, total)
+            # Токены за первый заход за день
+            try:
+                add_tokens(username, TOKEN_DAILY_LOGIN, "Заход на сайт")
+            except Exception:
+                pass
 
         avatar_cell = _cell_str(row, colmap.get("Аватар (base64)", 6))
         return {"streak": streak, "best_streak": best, "total_days": total,
-                "avatar": avatar_url_for(username) if avatar_cell else None}
+                "avatar": avatar_url_for(username) if avatar_cell else None,
+                "balance": read_balance(username)}
     except Exception:
         traceback.print_exc()
         return None
@@ -698,6 +705,86 @@ def user_exists(username):
         return row is not None
     except Exception:
         return False
+
+
+# ============================================================
+# ТОКЕНЫ ПРАВДЫ (внутрисайтовая валюта)
+# ============================================================
+TOKEN_DAILY_LOGIN = 10      # за первый заход за день
+TOKEN_FOR_CHECK = 2         # за проверку мифа
+CHECK_DAILY_LIMIT = 10      # максимум начислений за проверки в день
+TOKEN_FOR_COMMENT = 5       # за комментарий
+COMMENT_DAILY_LIMIT = 3     # максимум начислений за комментарии в день
+TOKEN_GAME_FINISH = 5       # за завершённую партию (раз в день)
+TOKEN_GAME_RECORD = 15      # за новый личный рекорд
+
+
+def _count_rows_today(ws, username, login_col, date_col):
+    """Сколько строк пользователя за сегодня в листе (для дневных лимитов)."""
+    if ws is None or not username:
+        return 0
+    try:
+        today_prefix = date.today().isoformat()
+        target = username.strip().lower()
+        count = 0
+        for row in ws.get_all_values()[1:]:
+            if len(row) <= max(login_col, date_col) - 1:
+                continue
+            if str(row[login_col - 1]).strip().lower() == target \
+                    and str(row[date_col - 1]).startswith(today_prefix):
+                count += 1
+        return count
+    except Exception:
+        return 0
+
+
+def read_balance(username):
+    """Читает баланс токенов пользователя."""
+    if not GS_CLIENT or not username:
+        return 0
+    try:
+        sheet = get_sheet()
+        if sheet is None:
+            return 0
+        ws = ensure_worksheet(sheet, "Users")
+        if ws is None:
+            return 0
+        colmap = _users_colmap(ws)
+        if colmap is None or "Баланс" not in colmap:
+            return 0
+        _idx, row = _find_user(ws, colmap, username)
+        if row is None:
+            return 0
+        return _cell_int(row, colmap["Баланс"])
+    except Exception:
+        return 0
+
+
+def add_tokens(username, amount, reason):
+    """Начисляет токены и пишет запись в TokenLog. Возвращает новый баланс."""
+    if not GS_CLIENT or not username or amount <= 0:
+        return None
+    try:
+        sheet = get_sheet()
+        if sheet is None:
+            return None
+        ws = ensure_worksheet(sheet, "Users")
+        if ws is None:
+            return None
+        colmap = _users_colmap(ws)
+        if colmap is None or "Баланс" not in colmap:
+            return None
+        row_idx, row = _find_user(ws, colmap, username)
+        if row_idx is None:
+            return None
+        new_balance = _cell_int(row, colmap["Баланс"]) + amount
+        ws.update_cell(row_idx, colmap["Баланс"], new_balance)
+        sheet_append("TokenLog", [username, f"+{amount}", reason,
+                                  datetime.now().strftime("%Y-%m-%d %H:%M")])
+        return new_balance
+    except Exception:
+        traceback.print_exc()
+        return None
 
 
 # ============================================================
@@ -848,8 +935,21 @@ def check_claim():
     result["explanation"] = _strip_markdown(_add_ambulance_if_needed(
         result.get("explanation", ""), result["verdict"]))
 
+    # Токены за проверку (только у зарегистрированных, с дневным лимитом)
+    earned = 0
+    if username and result["verdict"] in ("МИФ", "ПРАВДА", "СПОРНО"):
+        try:
+            logs_ws = ensure_worksheet(get_sheet(), "Logs")
+            today_checks = _count_rows_today(logs_ws, username, 4, 3)
+            if today_checks < CHECK_DAILY_LIMIT:
+                add_tokens(username, TOKEN_FOR_CHECK, "Проверка мифа")
+                earned = TOKEN_FOR_CHECK
+        except Exception:
+            pass
+
     log_to_sheet(text_lower, result["verdict"], username)
     print(f"[LOG] '{text_lower}' -> {result['verdict']} ({result.get('source')})")
+    result["tokens"] = earned
     return jsonify(result)
 
 
@@ -1032,9 +1132,41 @@ def game_result():
     if ws is None:
         return jsonify({"error": "Лист недоступен"}), 503
     ensure_headers(ws, ["Логин", "Счёт", "Всего", "Дата"])
+
+    # считаем прежний рекорд ДО записи нового результата
+    best_before = 0
+    for row in ws.get_all_values()[1:]:
+        if len(row) >= 2 and str(row[0]).strip().lower() == username.strip().lower():
+            try:
+                best_before = max(best_before, int(float(row[1] or 0)))
+            except (TypeError, ValueError):
+                pass
+
     append_row_by_headers(ws, {"Логин": username, "Счёт": score, "Всего": total,
                                "Дата": datetime.now().strftime("%Y-%m-%d %H:%M")})
-    return jsonify({"status": "ok"})
+
+    # Токены: раз в день за партию + премия за новый рекорд
+    earned = 0
+    try:
+        users_ws = ensure_worksheet(sheet, "Users")
+        colmap = _users_colmap(users_ws)
+        if colmap and "Дата последнего бонуса за игру" in colmap:
+            row_idx, row = _find_user(users_ws, colmap, username)
+            if row_idx is not None:
+                today = date.today().isoformat()
+                c_bonus_date = colmap["Дата последнего бонуса за игру"]
+                last_bonus = _cell_str(row, c_bonus_date)
+                if last_bonus != today and score > 0:
+                    add_tokens(username, TOKEN_GAME_FINISH, "Игра «Миф vs Правда»")
+                    earned += TOKEN_GAME_FINISH
+                    users_ws.update_cell(row_idx, c_bonus_date, today)
+                if score > best_before and best_before > 0:
+                    add_tokens(username, TOKEN_GAME_RECORD, "Новый рекорд в игре")
+                    earned += TOKEN_GAME_RECORD
+    except Exception:
+        traceback.print_exc()
+
+    return jsonify({"status": "ok", "tokens": earned})
 
 
 # ============================================================
@@ -1083,7 +1215,8 @@ def profile():
 
     base = {"checked": 0, "suggested": 0, "points": 0, "level": "🌱 Новичок",
             "activity": [0] * 7, "streak": 0, "best_streak": 0, "total_days": 0,
-            "avatar": None, "game_best": 0, "game_level": "🌱 Новичок"}
+            "avatar": None, "game_best": 0, "game_level": "🌱 Новичок",
+            "balance": 0}
 
     if not GS_CLIENT:
         return jsonify(base)
@@ -1145,10 +1278,19 @@ def profile():
             "avatar": streak_info.get("avatar"),
             "game_best": best_game,
             "game_level": game_rank(best_game),
+            "balance": read_balance(username),
         })
     except Exception:
         traceback.print_exc()
         return jsonify(base)
+
+
+@app.route('/api/balance')
+def api_balance():
+    username = request.args.get('username', '').strip()[:50]
+    if not username:
+        return jsonify({"balance": 0, "guest": True})
+    return jsonify({"balance": read_balance(username), "guest": False})
 
 
 @app.route('/api/rate', methods=['POST'])
@@ -1305,7 +1447,18 @@ def add_comment():
     append_row_by_headers(ws, {"ID": cid, "Ответ на": parent, "Логин": username,
                                "Текст": text,
                                "Дата": datetime.now().strftime("%Y-%m-%d %H:%M")})
-    return jsonify({"status": "ok", "id": cid})
+
+    # Токены за комментарий (с дневным лимитом)
+    earned = 0
+    if username != "Аноним":
+        try:
+            today_comments = _count_rows_today(ws, username, 3, 5)
+            if today_comments <= COMMENT_DAILY_LIMIT:
+                add_tokens(username, TOKEN_FOR_COMMENT, "Комментарий")
+                earned = TOKEN_FOR_COMMENT
+        except Exception:
+            pass
+    return jsonify({"status": "ok", "id": cid, "tokens": earned})
 
 
 # ============================================================
@@ -1849,7 +2002,7 @@ def get_posts():
             except (TypeError, ValueError):
                 likes = 0
             posts.append({
-                "row_index": i,
+                "row_index": i,  # было I — опечатка ломала блог
                 "date": str(item.get("Date", "")),
                 "title": str(item.get("Title", "")),
                 "content": str(item.get("Content", "")),
